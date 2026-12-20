@@ -1,7 +1,7 @@
 // Adding and editing shops and tenants, changing the rent, and a tenant moving out.
 
 import { html, useState } from '../../vendor/preact.js';
-import { Icon, Sheet, Field, AmountInput, Choice, useApp, useBusy, toast } from './parts.js';
+import { Icon, Sheet, Field, AmountInput, DateInput, Choice, useApp, useBusy, toast } from './parts.js';
 import { TYPES } from './shop-bits.js';
 import { CURRENCIES, PriceFields, usePrice } from './rate.js';
 import { ledger, newRent, rentFor } from '../accounts.js';
@@ -95,7 +95,7 @@ const TenantFields = ({ f, errors, today, fresh }) => {
     <${Field} label=${t('form.tenant')} error=${errors.tenant}><input type="text" maxlength="60" value=${f.name} onInput=${text(f.setName)} /><//>
     <${Field} label=${t('form.phone')} optional hint=${t('form.phoneHint')} error=${errors.phone}><input type="tel" dir="ltr" maxlength="20" placeholder="0750 000 0000" value=${f.phone} onInput=${text(f.setPhone)} /><//>
     <div class="pair">
-      <${Field} label=${t('form.start')} error=${errors.start}><input type="date" value=${f.startDate} onInput=${text(f.setStartDate)} /><//>
+      <${Field} label=${t('form.start')} error=${errors.start}><${DateInput} value=${f.startDate} onValue=${f.setStartDate} /><//>
       <${Field} label=${t('form.dueDay')} error=${errors.due}><input type="text" inputmode="numeric" dir="ltr" maxlength="2" value=${f.dueDay} onInput=${text(f.setDueDay)} /><//>
     </div>
     ${fresh && html`

@@ -11,7 +11,7 @@ import { firstCurrency } from '../accounts.js';
 import { readVersion } from '../sync.js';
 import { makePin } from '../pin.js';
 import { templateFor, showParts, readParts, previewText } from '../whatsapp.js';
-import { defaultMessage, t, lang, languages, when, count, amount, dateLabel, monthLabel } from '../i18n.js';
+import { defaultMessage, t, lang, languages, when, count, amount, dateLabel, deviceLabel, monthLabel } from '../i18n.js';
 import { back } from '../router.js';
 import { grouped } from '../format.js';
 
@@ -39,7 +39,7 @@ export function Settings({ sheet }) {
     </section>
     ${!demo && html`<section class="block"><h2>${t('set.saving')}</h2>
       ${!saver.link && html`<p class="quiet">${t('set.unlinked')}</p>`}
-      <${Row} icon="link" title=${t('con.title')} note=${saver.link && (meta('savedAt') ? t('set.linked', { when: when(meta('savedAt')) }) : `${saver.link.owner}/${saver.link.repo}`)} href="#/settings/connect" />
+      <${Row} icon="cloud-check" title=${t('con.title')} note=${saver.link && (meta('savedAt') ? t('set.linked', { when: when(meta('savedAt')) }) : t('save.problem'))} href="#/settings/connect" />
       ${saver.error?.kind === 'damaged' && html`<p class="field-error"><${Icon} name="alert-triangle" />${errorText(saver.error)}</p>`}
       <${Switch} label=${t('set.autosave')} note=${t('set.autosaveNote')} checked=${meta('autosave') !== false} onChange=${(on) => store.setMeta('autosave', on)} />
       <${DeviceName} />
@@ -58,7 +58,7 @@ export function Settings({ sheet }) {
 
 function DeviceName() {
   const { store } = useApp();
-  return html`<${Field} label=${t('set.device')}><input type="text" maxlength="30" value=${store.meta.get('device') ?? ''} onChange=${(event) => store.setMeta('device', event.target.value.trim() || undefined)} /><//>`;
+  return html`<${Field} label=${t('set.device')}><input type="text" maxlength="30" value=${deviceLabel(store.meta.get('device')) ?? ''} onChange=${(event) => store.setMeta('device', event.target.value.trim() || undefined)} /><//>`;
 }
 
 function Versions() {
@@ -87,7 +87,7 @@ function Versions() {
       const at = when(Date.parse(version.date));
       return html`<li key=${version.sha}>
         <button type="button" class="line" aria-expanded=${open === version.sha} disabled=${i === 0} onClick=${() => setOpen(open === version.sha ? null : version.sha)}>
-          <span class="line-icon"><${Icon} name="history" /></span><span class="line-text"><b>${at}</b><small>${[about?.device, what].filter(Boolean).join(t('list.comma'))}</small></span>${i === 0 && html`<span class="line-end paid">${t('ver.now')}</span>`}</button>
+          <span class="line-icon"><${Icon} name="history" /></span><span class="line-text"><b>${at}</b><small>${[deviceLabel(about?.device), what].filter(Boolean).join(t('list.comma'))}</small></span>${i === 0 && html`<span class="line-end paid">${t('ver.now')}</span>`}</button>
         ${open === version.sha && html`<div class="ask"><p>${t('ver.sure', { when: at })}</p><button type="button" class="btn primary" disabled=${busy} onClick=${() => restore(version)}><${Icon} name=${busy ? 'loader-2' : 'restore'} />${t('ver.back')}</button></div>`}
       </li>`;
     })}</ul>

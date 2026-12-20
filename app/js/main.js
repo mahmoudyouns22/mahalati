@@ -7,9 +7,10 @@ import { readModel } from './model.js';
 import { subscriptionState } from './subscription.js';
 import { isoDate } from './dates.js';
 import { applyTheme } from './theme.js';
-import { setLang, guessLang, t } from './i18n.js';
+import { setLang, languages, t } from './i18n.js';
 import { path, onRoute, back, depthNow, scrollAt } from './router.js';
-import { App, Icon, Toasts, toast } from './ui/parts.js';
+import { JOIN, readCode, samePlace } from './pairing.js';
+import { App, Icon, Toasts, toast, errorText } from './ui/parts.js';
 import { Home } from './ui/home.js';
 import { Shop, PastTenant } from './ui/shop.js';
 import { PaySheet } from './ui/pay.js';
@@ -81,7 +82,7 @@ function moveBetween(from, to, draw) {
   move.finished.catch(() => {}).then(() => { if (thumb) thumb.style.viewTransitionName = ''; });
 }
 
-function Root({ store, saver, demo }) {
+function Root({ store, saver, demo, invite }) {
   const [failure] = useErrorBoundary((error) => console.error(error));
   const [, redraw] = useReducer((n) => n + 1, 0);
   const [route, setRoute] = useState(() => parse(path()));
@@ -114,8 +115,16 @@ function Root({ store, saver, demo }) {
     return () => { stops.forEach((stop) => stop()); clearInterval(minute); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
-  const language = store.meta.get('lang') ?? guessLang();
+  // Nobody has chosen yet: Arabic, whatever language the browser itself is in.
+  const language = store.meta.get('lang') ?? 'ar';
   setLang(language);
+  useEffect(() => {
+    if (!demo) return;
+    history.replaceState(history.state, '', `?demo=${language}${location.hash}`);
+    demo.translateDemo(store, language);
+  }, [language]);
+  const linked = Boolean(saver.link);
+  useEffect(() => { if (invite && linked) history.replaceState({ depth: depthNow() }, ''); }, [linked]);
   applyTheme(store.meta.get('theme'));
   const model = useMemo(() => readModel(store, today), [records.current, today]);
   const place = `${route.page}/${route.id ?? ''}`;
@@ -131,11 +140,11 @@ function Root({ store, saver, demo }) {
     if (!store.meta.get('lang')) return html`<${ChooseLanguage} />`;
     if (fee.state === 'locked') return html`<${Locked} />`;
     if (!demo && store.meta.get('pin') && !unlocked) return html`<${PinGate} onOpen=${() => setUnlocked(true)} />`;
-    if (!demo && !saver.link) return html`<${Activate} />`;
+    if (!demo && !saver.link) return html`<${Activate} invite=${invite} />`;
     return html`<div class="app">
       <${Tabs} page=${route.page === 'shop' ? 'home' : route.page} late=${model.late.length} />
       <div class="view">
-        ${demo && html`<p class="bar demo"><${Icon} name="info-circle" /><span>${t('demo.bar')}</span><a href="./">${t('demo.exit')}</a></p>`}
+        ${demo && html`<p class="bar demo"><${Icon} name="info-circle" /><span>${t('demo.bar')}</span><a href=${`./?lang=${language}`}>${t('demo.exit')}</a></p>`}
         ${route.page === 'home' && html`<${Home} fee=${fee} />`}
         ${route.page === 'map' && html`<${MapPage} key=${document.documentElement.dataset.theme + language} sheet=${route.sheet} />`}
         ${route.page === 'late' && html`<${Late} />`}
@@ -166,16 +175,37 @@ async function watchForUpdates() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') registration.update().catch(() => {}); });
 }
 
-const demo = new URLSearchParams(location.search).get('demo');
+/** An activation link. The key leaves the address bar at once, and waits in this tab until it has been used. */
+function takeInvite() {
+  if (location.hash.startsWith(JOIN)) history.replaceState({ depth: 0, invite: location.hash }, '', '#/');
+  return history.state?.invite;
+}
+
+/** A link opened on a device that already works brings a new key, but never another person's data. */
+async function renew(invite) {
+  const link = readCode(invite);
+  if (!link) return;
+  if (!samePlace(link, saver.link)) toast(t('con.other'));
+  else if (link.token !== saver.link.token) await saver.connect(link).then(() => toast(t('con.done')), (problem) => toast(errorText(problem)));
+}
+
+const query = new URLSearchParams(location.search);
+const demo = query.has('demo') ? await import('./demo.js') : null;
 const store = await Store.open(demo ? 'mahalati-demo' : 'mahalati');
 const saver = new Saver(store);
-if (demo) await (await import('./demo.js')).fillDemo(store, demo);
+const asked = languages.find((l) => l.id === query.get(demo ? 'demo' : 'lang'))?.id;
+if (asked || demo) await store.setMeta('lang', asked ?? 'ar');
+const invite = demo ? null : takeInvite();
+if (demo) await demo.fillDemo(store, store.meta.get('lang'));
 else {
+  if (query.has('lang')) history.replaceState(history.state, '', location.pathname + location.hash);
   const windows = new BroadcastChannel('mahalati');
   store.onWrite = () => windows.postMessage('changed');
   windows.onmessage = () => store.reload();
   saver.start();
 }
-render(html`<${Root} store=${store} saver=${saver} demo=${Boolean(demo)} />`, document.getElementById('app'));
+render(html`<${Root} store=${store} saver=${saver} demo=${demo} invite=${invite} />`, document.getElementById('app'));
 document.documentElement.dataset.ready = '';
+if (invite && saver.link) renew(invite);
+addEventListener('hashchange', () => { if (location.hash.startsWith(JOIN)) location.reload(); });
 watchForUpdates();

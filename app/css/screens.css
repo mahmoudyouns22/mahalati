@@ -23,7 +23,7 @@
 .bar.demo { margin: 0; min-height: 44px; padding-block: 0; border-radius: 0; background: var(--raised); color: var(--ink); font-size: .94em; }
 .bar.demo a { display: grid; place-items: center; min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--accent-ink); }
 .install { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--card); background: var(--surface); }
-.install > .icon { width: 24px; height: 24px; color: var(--accent-ink); }
+.install > .icon { align-self: flex-start; width: 24px; height: 24px; color: var(--accent-ink); }
 .install > div:nth-child(2) { flex: 1 1 200px; }
 .install p { color: var(--soft); font-size: .92em; }
 .install-go { display: flex; gap: 8px; }
@@ -73,16 +73,19 @@
 .table { border: 1px solid var(--line); border-radius: var(--card); background: var(--surface); box-shadow: var(--lift); overflow: hidden; }
 .table-head { display: none; }
 .table li + li { border-top: 1px solid var(--line); }
-.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding: 14px; transition: background-color .12s; }
+.row { display: grid; grid-template-columns: auto minmax(5.5em, 1fr) auto; align-items: center; gap: 10px 12px; padding: 14px; transition: background-color .12s; }
 .row:focus-visible { outline-offset: -3px; }
 .row:active { background: var(--raised); }
 .row small { color: var(--soft); }
 .row-shop { display: grid; gap: 1px; line-height: 1.45; }
-.row-shop b, .row-shop small, .row-tenant { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-shop small, .row-tenant { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long shop name takes a second line before it is cut. */
+.row-shop b, .shop-name h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
 .row-owes { display: grid; justify-items: end; gap: 1px; line-height: 1.45; }
 .row-owes b { font-size: 1.06em; white-space: nowrap; }
 .row-owes b small { color: inherit; }
 .row .thumb { width: 84px; height: 72px; }
+@media (max-width: 359px) { .row .thumb { width: 60px; height: 60px; } }
 .row .marks { grid-area: 2 / 1 / auto / -1; }
 @media (hover: hover) { .row:hover { background: color-mix(in oklab, var(--surface), var(--raised) 55%); } }
 
@@ -94,8 +97,8 @@
 /* One shop */
 .shop-head { gap: 4px; }
 .shop-head > .icon-btn { margin-inline-start: -10px; }
-.shop-name { flex: 1; min-width: 0; line-height: 1.35; }
-.shop-name h1 { display: block; font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-name { flex: 1; min-width: 0; padding-block: 6px; line-height: 1.35; }
+.shop-name h1 { font-size: 1.15em; }
 .shop-name p { font-size: .875em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shop-cols { display: flex; flex-direction: column; gap: 14px; }
 .shop-main, .shop-side { display: contents; }
@@ -270,6 +273,9 @@ p.map-note { display: flex; gap: 10px; }
 .settings .block h2 + * { margin-top: 4px; }
 .settings .install { margin: 0 0 14px; }
 .connect { display: grid; gap: 16px; text-align: start; }
+.other-way { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); }
+.joining { display: flex; align-items: center; gap: 10px; }
+.joining .icon { color: var(--accent-ink); animation: spin 1s linear infinite; }
 .qr { width: min(300px, 100%); margin: 0 auto; border-radius: var(--round); overflow: hidden; background: #fff; }
 .qr svg { width: 100%; height: auto; }
 .ask { display: grid; gap: 10px; padding: 4px 0 16px; }

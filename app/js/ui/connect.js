@@ -1,31 +1,25 @@
-// Connecting a device to its private repository, by photographing a code or pasting a key.
+// Activating a device: by opening a link, pasting a code, or photographing the code on another device.
 
 import { html, useState, useEffect } from '../../vendor/preact.js';
-import { Icon, Field, Choice, Sheet, useApp, useBusy, toast, errorText } from './parts.js';
+import { Icon, Field, Sheet, useApp, useBusy, toast, errorText } from './parts.js';
 import { defaultRepo } from '../config.js';
-import { readPairing, readQrPhoto, writePairing, qrSvg } from '../pairing.js';
+import { readCode, readQrPhoto, inviteLink, samePlace, qrSvg } from '../pairing.js';
+import { waShare } from '../whatsapp.js';
 import { back } from '../router.js';
 import { t } from '../i18n.js';
 
 const onPhone = () => matchMedia('(pointer: coarse)').matches;
 
-/** GitHub's own page for making a key, with everything filled in except the repository. */
-function keyPage(owner, repo) {
-  const query = new URLSearchParams({ name: repo, target_name: owner, expires_in: 'none', contents: 'write' });
-  return `https://github.com/settings/personal-access-tokens/new?${query}`;
-}
-
-export function Connect({ onDone }) {
+export function Connect({ invite, onDone }) {
   const { saver, store } = useApp();
-  const start = saver.link ?? defaultRepo();
-  const [way, setWay] = useState(onPhone() && !saver.link ? 'scan' : 'key');
-  const [address, setAddress] = useState(`${start.owner}/${start.repo}`);
-  const [token, setToken] = useState('');
+  const [code, setCode] = useState(invite ?? '');
+  const [alone, setAlone] = useState(Boolean(invite)); // a link asks nothing of the person unless it fails
+  const [moveTo, setMoveTo] = useState(null);
   const [error, setError] = useState(null);
   const [busy, run] = useBusy();
 
+  const fail = (text) => { setAlone(false); setError(text); };
   const connect = (link) => run(async () => {
-    setError(null);
     try {
       if (!store.meta.get('device')) await store.setMeta('device', onPhone() ? t('set.phone') : t('set.laptop'));
       await saver.connect(link);
@@ -34,35 +28,35 @@ export function Connect({ onDone }) {
       onDone?.();
     } catch (problem) {
       if (!problem.kind) console.error(problem);
-      setError(errorText(problem));
+      fail(problem.kind === 'offline' ? t('con.offline') : errorText(problem));
     }
   });
+  /** A code for another place would send this device's records there, so that is asked about first. */
+  const use = (text) => {
+    const link = readCode(text, defaultRepo());
+    setError(null);
+    setMoveTo(null);
+    if (!link) fail(t('con.bad'));
+    else if (saver.link && !samePlace(saver.link, link)) setMoveTo(link);
+    else connect(link);
+  };
+  useEffect(() => { if (invite) use(invite); }, []);
   const scan = async (event) => {
     const [file] = event.target.files;
     event.target.value = '';
     if (!file) return;
-    const link = readPairing(await readQrPhoto(file).catch(() => null));
-    if (link) connect(link); else setError(t('con.noCode'));
-  };
-  const paste = () => {
-    const [owner, repo] = address.trim().replace(/^https:\/\/github\.com\//, '').split('/');
-    if (owner && repo && token.trim()) connect({ owner, repo, token: token.trim() });
-    else setError(errorText({ kind: token.trim() ? 'missing' : 'auth' }));
+    const text = await readQrPhoto(file).catch(() => null);
+    if (readCode(text)) use(text); else fail(t('con.noCode'));
   };
 
+  if (alone) return html`<p class="joining" role="status"><${Icon} name="loader-2" />${t('con.checking')}</p>`;
   return html`<div class="connect">
-    <${Choice} name="way" hideLabel label=${t('con.title')} value=${way} onChange=${(id) => { setWay(id); setError(null); }} options=${[['scan', t('con.scan'), 'qrcode'], ['key', t('con.key'), 'key']]} />
-    ${way === 'scan' ? html`
-      <p>${t('con.scanHint')}</p>
-      <label class="btn primary" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${scan} disabled=${busy} />
-        <${Icon} name=${busy ? 'loader-2' : 'camera'} />${busy ? t('con.checking') : t('con.scanGo')}</label>`
-    : html`
-      <a class="btn" href=${keyPage(...address.split('/'))} target="_blank" rel="noopener"><${Icon} name="external-link" />${t('con.open')}</a>
-      <p>${t('con.pick', { repo: address.split('/')[1] ?? '' })}</p>
-      <${Field} label=${t('con.repo')}><input type="text" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck=${false} value=${address} onInput=${(event) => setAddress(event.target.value)} /><//>
-      <${Field} label=${t('con.paste')}><input type="password" dir="ltr" autocomplete="off" value=${token} onInput=${(event) => setToken(event.target.value)} onKeyDown=${(event) => { if (event.key === 'Enter') paste(); }} /><//>
-      <button type="button" class="btn primary" onClick=${paste} disabled=${busy}><${Icon} name=${busy ? 'loader-2' : 'link'} />${busy ? t('con.checking') : t('con.go')}</button>`}
-    ${error && html`<p class="field-error" role="alert"><${Icon} name="alert-triangle" />${error}</p>`}
+    <${Field} label=${t('con.code')} hint=${t('con.codeHint')} error=${error}><input type="password" dir="ltr" autocomplete="off" value=${code} onInput=${(event) => setCode(event.target.value)} onKeyDown=${(event) => { if (event.key === 'Enter') use(code); }} /><//>
+    ${moveTo ? html`<div class="ask"><p class="field-error"><${Icon} name="alert-triangle" />${t('con.move')}</p>
+        <button type="button" class="btn" onClick=${() => connect(moveTo)} disabled=${busy}>${t('con.moveGo')}</button></div>`
+      : html`<button type="button" class="btn primary" onClick=${() => use(code)} disabled=${busy} aria-busy=${busy}><${Icon} name=${busy ? 'loader-2' : 'key'} />${busy ? t('con.checking') : t('con.go')}</button>`}
+    <div class="other-way"><p>${t('con.scanHint')}</p>
+      <label class="btn" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${scan} disabled=${busy} /><${Icon} name="qrcode" />${t('con.scanGo')}</label></div>
   </div>`;
 }
 
@@ -71,15 +65,27 @@ export const ConnectSheet = () => html`<${Sheet} title=${t('con.title')} onClose
   <${Connect} onDone=${() => back('/settings')} />
 <//>`;
 
+/** Puts the activation link on the clipboard, or shows it ready to copy where the browser does not allow that. */
+export function CopyInvite({ class: extra = '' }) {
+  const { saver } = useApp();
+  const copy = () => {
+    const link = inviteLink(saver.link);
+    navigator.clipboard.writeText(link).then(() => toast(t('pair.copied')), () => prompt(t('pair.copy'), link));
+  };
+  return html`<button type="button" class=${`btn ${extra}`} onClick=${copy}><${Icon} name="copy" />${t('pair.copy')}</button>`;
+}
+
 export function PairSheet() {
   const { saver } = useApp();
   const [svg, setSvg] = useState(null);
-  const [shown, setShown] = useState(false);
-  useEffect(() => { if (shown) qrSvg(writePairing(saver.link)).then(setSvg); }, [shown]);
+  if (!saver.link) return null;
+  const link = inviteLink(saver.link);
   return html`<${Sheet} title=${t('set.pair')} onClose=${() => back('/settings')}>
     <p>${t('pair.steps')}</p>
     <p class="field-error"><${Icon} name="alert-triangle" />${t('pair.warn')}</p>
-    ${svg ? html`<div class="qr" dangerouslySetInnerHTML=${{ __html: svg }}></div>`
-      : html`<button type="button" class="btn primary" onClick=${() => setShown(true)}><${Icon} name="qrcode" />${t('pair.show')}</button>`}
+    ${svg ? html`<div class="qr" dangerouslySetInnerHTML=${{ __html: svg }}></div>
+        <a class="btn wa" href=${waShare(t('pair.message', { link }))} target="_blank" rel="noopener"><${Icon} name="brand-whatsapp" />${t('pair.send')}</a>
+        <${CopyInvite} />`
+      : html`<button type="button" class="btn primary" onClick=${() => qrSvg(link).then(setSvg)}><${Icon} name="qrcode" />${t('pair.show')}</button>`}
   <//>`;
 }

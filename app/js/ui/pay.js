@@ -1,7 +1,7 @@
 // Recording a payment: a big number, its own keypad, and what the tenant will still owe.
 
 import { html, useState } from '../../vendor/preact.js';
-import { Icon, Sheet, Field, AmountInput, useApp, useBusy, toast } from './parts.js';
+import { Icon, Sheet, Field, AmountInput, DateInput, useApp, useBusy, toast } from './parts.js';
 import { RateField, useRate } from './rate.js';
 import { ledger, firstCurrency } from '../accounts.js';
 import { OTHER, convert, countsFor } from '../rate.js';
@@ -86,7 +86,7 @@ export function PaySheet({ row, paymentId }) {
     <div class="keys" dir="ltr">${['1', '2', '3', '4', '5', '6', '7', '8', '9', zeros, '0', 'back'].map((key) => html`
       <button type="button" key=${key} onClick=${() => type(key)} aria-label=${key === 'back' ? t('delete') : key}>${key === 'back' ? html`<${Icon} name="backspace" />` : key}</button>`)}</div>
     <div class="pair">
-      <${Field} label=${t('pay.date')}><input type="date" value=${date} max=${today} onInput=${(event) => setDate(event.target.value)} /><//>
+      <${Field} label=${t('pay.date')}><${DateInput} value=${date} max=${today} onValue=${setDate} /><//>
       <${Field} label=${t('pay.note')} optional><input type="text" maxlength="120" value=${note} onInput=${(event) => setNote(event.target.value)} /><//>
     </div>
   <//>`;

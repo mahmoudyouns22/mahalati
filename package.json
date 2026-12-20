@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "homepage": "https://mahmoudyouns22.github.io/mahalati/",
   "description": "Shop rentals: who pays what, photos, map, WhatsApp reminders.",
   "scripts": {
     "dev": "node tools/serve.mjs",

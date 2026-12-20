@@ -2,7 +2,8 @@
 
 import { html, createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from '../../vendor/preact.js';
 import { icons } from './icons.js';
-import { t, currencyName } from '../i18n.js';
+import { t, currencyName, dateLabel } from '../i18n.js';
+import { isDate } from '../dates.js';
 import { grouped, latinDigits, parseAmount } from '../format.js';
 
 /** { store, saver, model, today, demo } for any screen that asks. */
@@ -61,6 +62,13 @@ export function AmountInput({ value, onValue, currency, onSwap, ...rest }) {
     : html`<span class="amount-unit">${currencyName(currency)}</span>`}</span>`;
 }
 
+/** A date written in the app's own language. The browser would write it in the phone's, sometimes with the month first. */
+export function DateInput({ value, onValue, ...rest }) {
+  const open = (event) => { if (matchMedia('(pointer: fine)').matches) event.target.showPicker?.(); };
+  return html`<span class="date-box"><input type="date" value=${value} onInput=${(event) => onValue(event.target.value)} onClick=${open} ...${rest} />
+    <span aria-hidden="true">${isDate(value) && dateLabel(value)}<${Icon} name="calendar" /></span></span>`;
+}
+
 /** One choice out of a few, as a row of buttons. options: [[id, label]] */
 export function Choice({ label, hideLabel, name, value, options, onChange, class: extra = '' }) {
   return html`<fieldset class=${`choice ${extra}`}>
@@ -106,7 +114,7 @@ export const toast = (text, action, label) => showToast({ text, action, label })
 export function Toasts() {
   const [item, setItem] = useState(null);
   const ref = useRef();
-  useEffect(() => { showToast = setItem; }, []);
+  useLayoutEffect(() => { showToast = setItem; }, []); // at once, so a message during the first moment is not lost
   useEffect(() => {
     if (!item) return undefined;
     // Re-opening puts the message above any dialog that is showing.

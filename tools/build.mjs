@@ -38,7 +38,16 @@ const follow = (name) => {
 };
 follow('js/main.js');
 
+/** What a chat shows beside the link: the name, one line about the app, and its icon. Chats need full addresses. */
+function card(page) {
+  const { homepage } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const [, title] = page.match(/<title>(.*?)<\/title>/);
+  const [, about] = page.match(/<meta name="description" content="(.*?)">/);
+  const facts = { type: 'website', url: homepage, title, description: about, image: `${homepage}icons/icon-512.png`, 'image:width': 512, 'image:height': 512 };
+  return [...Object.entries(facts).map(([name, value]) => `  <meta property="og:${name}" content="${value}">`), '  <meta name="twitter:card" content="summary">'].join('\n');
+}
+
 const edit = (name, change) => writeFileSync(path.join(dist, name), change(readFileSync(path.join(dist, name), 'utf8')));
-edit('index.html', (page) => page.replace('</head>', `  <meta name="build" content="${build}">\n${[...needed].map((name) => `  <link rel="modulepreload" href="${name}">`).join('\n')}\n</head>`));
+edit('index.html', (page) => page.replace('</head>', `${card(page)}\n  <meta name="build" content="${build}">\n${[...needed].map((name) => `  <link rel="modulepreload" href="${name}">`).join('\n')}\n</head>`));
 edit('sw.js', (code) => code.replace('__BUILD__', build).replace('__FILES__', () => JSON.stringify(now)).replace('__LATER__', () => JSON.stringify(later)));
 console.log(`dist/ ready: build ${build}, ${now.length} files kept offline, ${later.length} with the map, ${needed.size} scripts`);

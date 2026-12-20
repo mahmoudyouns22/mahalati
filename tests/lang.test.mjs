@@ -27,6 +27,18 @@ test('Kurdish uses Kurdish letters, not their Arabic look-alikes', () => {
   assert.doesNotMatch([...ckb.months, ...ckb.monthsShort].join(), /[يىكة]/);
 });
 
+test('each language keeps to its own letters, and none says whose service holds the data', () => {
+  const own = { ar: /[ڕێۆەڤگپچژکیھڵ]/, ckb: /[يىكةأإؤثذظ]/, en: /[\u0600-\u06FF]/ };
+  const quoted = /Google( Maps)?|"Add to Home Screen"|\{\w+\}|\\n/g; // names of things outside the app
+  for (const [id, words] of Object.entries(all)) {
+    for (const key of keys(words)) {
+      assert.doesNotMatch(words[key], own[id], `${id} ${key}`);
+      assert.doesNotMatch(words[key], /github|git hub|token|repositor/i, `${id} ${key}`);
+      if (id !== 'en') assert.doesNotMatch(words[key].replace(quoted, ''), /[a-z]/i, `${id} ${key}`);
+    }
+  }
+});
+
 test('months and counts', () => {
   for (const words of Object.values(all)) {
     assert.equal(words.months.length, 12);

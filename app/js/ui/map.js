@@ -224,7 +224,7 @@ export function PlacePicker({ row }) {
       <button type="button" class="btn" onClick=${here} disabled=${looking}><${Icon} name=${looking ? 'loader-2' : 'current-location'} />${looking ? t('map.looking') : t('map.here')}</button>
       <${Field} label=${t('map.paste')}><input type="text" dir="ltr" autocomplete="off" placeholder="33.31, 44.36" onInput=${paste} /><//>
       <div class="pair">
-        ${shop.geo && html`<button type="button" class="btn danger" disabled=${busy} onClick=${() => save(null, t('map.remove'))}><${Icon} name="trash" />${t('map.remove')}</button>`}
+        ${shop.geo && html`<button type="button" class="btn danger" disabled=${busy} onClick=${() => save(null, t('map.removed'))}><${Icon} name="trash" />${t('map.remove')}</button>`}
         <button type="button" class="btn primary grow" disabled=${busy || !spot} onClick=${() => save(spot, t('map.saved'))}><${Icon} name="check" />${t('map.save')}</button>
       </div>
     </div>

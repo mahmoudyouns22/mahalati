@@ -14,6 +14,9 @@ export function waLink(phone, text = '') {
   return `https://wa.me/${number}${query && `?text=${query}`}`;
 }
 
+/** The message is written, and WhatsApp asks who it is for. */
+export const waShare = (text) => `${onIphone() ? 'whatsapp://send' : 'https://wa.me/'}?text=${encodeURIComponent(text)}`;
+
 export const templateFor = (store, id) => store.get('setting', 'messages')?.[id] || defaultMessage(id);
 
 export function reminderText(store, { tenancy, shop, book }) {
@@ -24,7 +27,9 @@ export function reminderText(store, { tenancy, shop, book }) {
     amount: amount(book.owed, tenancy.currency, id),
     period: periodText(book, id),
   };
-  return templateFor(store, id).replace(/\{(\w+)\}/g, (all, key) => parts[key] ?? all);
+  // "محل {shop}" for a shop called "محل الزاوية" would say the word twice.
+  const first = shop.name.split(' ')[0];
+  return templateFor(store, id).replaceAll(`${first} {shop}`, '{shop}').replace(/\{(\w+)\}/g, (all, key) => parts[key] ?? all);
 }
 
 /** The blanks of a message are stored as {name} and shown in the message's own language, {الاسم}. */

@@ -1,6 +1,6 @@
 // Runs the app on this computer for testing:  node tools/serve.mjs [folder]
 // It answers as GitHub too, with a pretend account, so saving can be tried without a real one.
-// Connect with repository "demo/mahalati-data" and key "good-key".
+// Activate with the key "good-key".
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

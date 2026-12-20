@@ -25,16 +25,6 @@ export function setLang(id) {
   document.title = t('app.name');
 }
 
-/** Best first guess before anyone has chosen. */
-export function guessLang(wanted = navigator.languages ?? []) {
-  for (const tag of wanted) {
-    const id = tag.toLowerCase().split('-')[0];
-    if (id === 'ku') return 'ckb';
-    if (WORDS[id]) return id;
-  }
-  return 'ar';
-}
-
 const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (all, key) => vars[key] ?? all) : text);
 
 export const t = (key, vars, id = current) => fill(WORDS[id][key], vars);
@@ -55,6 +45,12 @@ export function monthLabel(month, id = current) {
 }
 
 export const dateLabel = (date) => `${dayOf(date)} ${monthLabel(monthOf(date))}`;
+
+/** A device nobody has named is called "phone" or "laptop" in the language it was set up in. It is shown in this one. */
+export function deviceLabel(name) {
+  const key = ['set.phone', 'set.laptop'].find((k) => languages.some((l) => WORDS[l.id][k] === name));
+  return key ? t(key) : name;
+}
 
 /** "today", "yesterday" or the date itself. */
 export function dayLabel(date) {

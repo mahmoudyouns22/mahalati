@@ -3,6 +3,8 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact.js';
 import { Icon, Sheet, Field, useApp, useBusy, toast, errorText } from './parts.js';
 import { Connect } from './connect.js';
+import { defaultRepo } from '../config.js';
+import { readCode } from '../pairing.js';
 import { pinMatches, waitAfter } from '../pin.js';
 import { subscriptionState } from '../subscription.js';
 import { latinDigits } from '../format.js';
@@ -22,14 +24,14 @@ export function ChooseLanguage() {
     <div class="gate-body">${languages.map((l) => html`<button type="button" class="btn big-choice" lang=${l.id} onClick=${() => store.setMeta('lang', l.id)}>${l.name}</button>`)}</div></main>`;
 }
 
-/** The first screen on a new device. The app opens only once the seller's code is in. */
-export function Activate() {
-  const [open, setOpen] = useState(false);
+/** The first screen on a new device. The app opens only once it is activated, which the seller's link does by itself. */
+export function Activate({ invite }) {
+  const [open, setOpen] = useState(Boolean(invite));
   return html`<main id="main" class="gate">
     <${Brand} />
     <div class="gate-body">
       <h1>${open ? t('act.title') : t('wel.title')}</h1>
-      ${open ? html`<${Connect} />` : html`
+      ${open ? html`<${Connect} invite=${invite} />` : html`
         <p>${t('wel.body')}</p>
         <button type="button" class="btn primary" onClick=${() => setOpen(true)}><${Icon} name="key" />${t('act.title')}</button>
         <a class="btn" href=${`./?demo=${lang()}`}><${Icon} name="building-store" />${t('act.demo')}</a>
@@ -90,7 +92,7 @@ export function PinGate({ onOpen }) {
     await store.setMeta('pinTries', { wrong, until: Date.now() + waitAfter(wrong) * 1000 });
   };
   const recover = async () => {
-    if (key.trim() !== saver.link?.token) { setNote(t('err.auth')); return; }
+    if (!saver.link || readCode(key, defaultRepo())?.token !== saver.link.token) { setNote(t('pin.wrong')); return; }
     await store.setMeta('pin', null);
     await store.setMeta('pinTries', null);
     onOpen();
@@ -100,7 +102,7 @@ export function PinGate({ onOpen }) {
     <h1>${t('pin.enter')}</h1>
     <p class="field-error" role="alert">${left > 0 ? t('pin.wait', { n: left }) : note}</p>
     ${forgot ? html`<div class="gate-body">
-        <${Field} label=${t('con.paste')} hint=${t('pin.forgotNote')}><input type="password" dir="ltr" autocomplete="off" value=${key} onInput=${(event) => setKey(event.target.value)} /><//>
+        <${Field} label=${t('con.code')} hint=${t('pin.forgotNote')}><input type="password" dir="ltr" autocomplete="off" value=${key} onInput=${(event) => setKey(event.target.value)} /><//>
         <button type="button" class="btn primary" onClick=${recover}><${Icon} name="lock-open" />${t('pin.open')}</button></div>`
       : html`<${CodeEntry} onCode=${check} disabled=${left > 0} />
         <button type="button" class="btn slim" onClick=${() => { setNote(null); setForgot(true); }}>${t('pin.forgot')}</button>`}
