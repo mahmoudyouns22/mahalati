@@ -160,18 +160,13 @@ function Root({ store, saver, demo, invite }) {
   return html`<${App.Provider} value=${{ store, saver, model, today, demo, view }}>${screen()}<${Toasts} /><//>`;
 }
 
-/** Offers a new version once it has fully arrived, instead of swapping it under someone's hands. */
+/** A new version that has fully arrived is used from the next opening. This window is only told, not changed under someone's hands. */
 async function watchForUpdates() {
-  if (!('serviceWorker' in navigator) || !document.querySelector('meta[name=build]')) return;
-  const registration = await navigator.serviceWorker.register('sw.js');
-  const had = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
-  const offer = (worker) => { if (had && worker) toast(t('upd.text'), () => worker.postMessage('use now'), t('upd.go')); };
-  offer(registration.waiting);
-  registration.addEventListener('updatefound', () => {
-    const worker = registration.installing;
-    worker.addEventListener('statechange', () => { if (worker.state === 'installed') offer(worker); });
-  });
+  const workers = navigator.serviceWorker;
+  if (!workers || !document.querySelector('meta[name=build]')) return;
+  const had = Boolean(workers.controller);
+  workers.addEventListener('controllerchange', () => { if (had) toast(t('upd.text'), () => location.reload(), t('upd.go')); });
+  const registration = await workers.register('sw.js');
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') registration.update().catch(() => {}); });
 }
 

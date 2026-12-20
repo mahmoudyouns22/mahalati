@@ -8,7 +8,10 @@ const CACHE = `mahalati-${BUILD}`;
 const home = new URL('index.html', location).href;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((name) => new Request(name, { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    await (await caches.open(CACHE)).addAll(FILES.map((name) => new Request(name, { cache: 'reload' })));
+    await self.skipWaiting(); // the next opening uses this version, even while another window still shows the old one
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -17,9 +20,6 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim();
   })());
 });
-
-// A new version waits until the person presses Update.
-self.addEventListener('message', (event) => { if (event.data === 'use now') self.skipWaiting(); });
 
 const known = new Set([...FILES, ...LATER].map((name) => new URL(name, location).pathname));
 
