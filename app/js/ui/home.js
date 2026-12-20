@@ -1,63 +1,69 @@
-// The street: this month's rent under the sky, then every shop.
+// The first screen: this month's rent, then every shop in one list.
 
 import { html, useState, useMemo } from '../../vendor/preact.js';
 import { Icon, useApp } from './parts.js';
-import { Front, Status, statusOf } from './front.js';
+import { Status, Thumb, Year, statusOf } from './shop-bits.js';
 import { SaveButton } from './save-button.js';
 import { InstallCard } from './install.js';
 import { EndingBar } from './gate.js';
 import { RatePill } from './rate.js';
 import { search } from '../model.js';
-import { joinTotals } from '../rate.js';
+import { inView, joinTotals } from '../rate.js';
+import { rentFor } from '../accounts.js';
 import { grouped } from '../format.js';
 import { monthOf } from '../dates.js';
 import { t, amount, currencyName, monthLabel } from '../i18n.js';
 
-const BULBS = 14;
-
-/** A string of bulbs over the street. Each one lights when its share of the rent has come in. */
-function Bulbs({ share }) {
-  const lit = share >= 1 ? BULBS : Math.min(BULBS - 1, share > 0 ? Math.max(1, Math.round(share * BULBS)) : 0);
-  return html`<svg class="bulbs" viewBox="0 0 360 46" aria-hidden="true">
-    <path d="M0 6Q90 40 180 6Q270 40 360 6" />
-    ${Array.from({ length: BULBS }, (_, i) => {
-      const x = (i + 0.5) * (360 / BULBS);
-      const along = (x % 180) / 180;
-      const y = 6 + 68 * along * (1 - along);
-      return html`<g class=${i < lit ? 'on' : ''} style=${{ '--i': i }} transform=${`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-        <circle class="halo" cy="10" r="12" /><path d="M-2 0h4v5h-4z" /><circle class="glass" cy="10" r="5.4" /></g>`;
-    })}
-  </svg>`;
+/** This month's rent split by shop, in the currency it is shown in: the paid ones first, then the part-paid. */
+function sharesOf(rows, today, view) {
+  const month = monthOf(today);
+  const shares = new Map();
+  for (const row of rows) for (const { tenancy, book } of [...(row.tenancy ? [row] : []), ...row.past]) {
+    const m = book.months.find((x) => x.month === month);
+    if (!m?.rent) continue;
+    const [rent, currency] = inView(m.rent, tenancy.currency, view);
+    if (!shares.has(currency)) shares.set(currency, []);
+    shares.get(currency).push({ id: tenancy.id, rent, paid: m.paid / m.rent });
+  }
+  for (const list of shares.values()) list.sort((a, b) => b.paid - a.paid || b.rent - a.rent);
+  return shares;
 }
 
-/** The main currency gets the big number and the bulbs. A second one fits on one line under it. */
-function Total({ total }) {
+/** One block for each shop, as wide as its rent and filled as far as it is paid. */
+const Bar = ({ shares }) => html`<span class="shares" aria-hidden="true">${shares.map((s) => html`
+  <i key=${s.id} style=${{ flexGrow: s.rent, '--done': `${s.paid * 100}%` }}></i>`)}</span>`;
+
+function Total({ total, shares }) {
   const { currency, expected, received, older } = total;
   const left = Math.round(expected - received);
   return html`<div class="total">
     <p class="total-big"><b>${grouped(received)}</b> ${currencyName(currency)}</p>
-    <p class="total-of">${expected ? t('home.received', { amount: amount(expected, currency) }) : t('home.noRent')}
-      ${expected > 0 && html`<b class=${left ? '' : 'paid'}>${left ? t('home.left', { amount: grouped(left) }) : t('home.allIn')}</b>`}</p>
-    ${expected > 0 && html`<${Bulbs} share=${received / expected} />`}
-    ${older > 0 && html`<a class="late" href="#/late"><${Icon} name="alert-triangle" />${t('home.older', { amount: amount(older, currency) })}</a>`}
+    <p class="total-of"><span>${expected ? t('home.received', { amount: amount(expected, currency) }) : t('home.noRent')}</span>
+      ${expected > 0 && html`<b>${left ? t('home.left', { amount: grouped(left) }) : t('home.allIn')}</b>`}</p>
+    ${shares && html`<${Bar} shares=${shares} />`}
+    ${older > 0 && html`<a class="older" href="#/late"><${Icon} name="alert-triangle" />${t('home.older', { amount: amount(older, currency) })}<${Icon} name="chevron-right" flip /></a>`}
   </div>`;
 }
 
-/** The sky and the city behind it, shared by the first screens people see. */
-export const Sky = ({ children, class: extra = '' }) => html`<div class=${`sky ${extra}`}>
-  <span class="sky-orb"></span><span class="sky-city far"></span><span class="sky-city near"></span><span class="sky-city lights"></span>
-  ${children}
-</div>`;
-
-const Plot = ({ row, today, view }) => html`<li>
-  <a class="plot" href=${`#/shop/${row.shop.id}`} data-shop=${row.shop.id}>
-    <${Front} row=${row} />
-    <span class="plot-text">
-      <b>${row.tenancy?.name ?? t('st.vacant')}</b>
-      <${Status} status=${statusOf({ ...row, today, view })} />
+function Row({ row, today, view }) {
+  const { shop, tenancy, book } = row;
+  const status = statusOf({ ...row, today, view }, true);
+  const [rent, currency] = inView(tenancy ? rentFor(tenancy, monthOf(today)) : shop.price ?? 0, tenancy?.currency ?? shop.currency, view);
+  const [owed, owedIn] = book ? inView(book.owed, tenancy.currency, view) : [0];
+  return html`<li><a class="row" href=${`#/shop/${shop.id}`} data-shop=${shop.id}>
+    <${Thumb} row=${row} />
+    <span class="row-shop"><b>${shop.name}</b>${tenancy && html`<small class="narrow">${tenancy.name}</small>`}${shop.area && html`<small class=${tenancy ? 'wide' : ''}>${shop.area}</small>`}</span>
+    <span class="row-tenant wide">${tenancy ? html`${tenancy.name}${tenancy.phone && html`<small dir="ltr">${tenancy.phone}</small>`}` : html`<small>${t('st.vacant')}</small>`}</span>
+    <span class="row-rent wide">${rent > 0 && html`${grouped(rent)} <small>${currencyName(currency)}</small>`}</span>
+    <${Year} book=${book} today=${today} />
+    <span class="row-owes">
+      ${owed > 0 && html`<b class=${status.tone}>${grouped(owed)} <small>${currencyName(owedIn)}</small></b>`}
+      ${!book && rent > 0 && html`<b class="narrow">${grouped(rent)} <small>${currencyName(currency)}</small></b>`}
+      <${Status} status=${status} />
     </span>
-  </a>
-</li>`;
+    <span class="row-go wide"><${Icon} name="chevron-right" flip /></span>
+  </a></li>`;
+}
 
 export function Home({ fee }) {
   const { model, today, view } = useApp();
@@ -65,36 +71,39 @@ export function Home({ fee }) {
   const [filter, setFilter] = useState('all');
   const { rows, vacant } = model;
   const totals = joinTotals(model.totals, view);
+  const shares = useMemo(() => sharesOf(rows, today, view), [rows, today, view]);
   const lateRows = rows.filter((r) => r.book?.overdue > 0).length;
   const found = useMemo(() => search(rows, text, filter), [rows, text, filter]);
   const filters = [['all', t('filter.all'), rows.length], ['late', t('filter.late'), lateRows], ['vacant', t('filter.vacant'), vacant]];
+  const month = t('home.rent', { month: monthLabel(monthOf(today)) });
 
   return html`<main id="main" class="home">
-    <${Sky}>
-      <div class="sky-bar"><h1>${t('app.name')}</h1><${SaveButton} /></div>
-      ${totals.length > 0 && html`<section class="totals" aria-label=${t('home.rent', { month: monthLabel(monthOf(today)) })}>
-        <div class="totals-head"><h2>${t('home.rent', { month: monthLabel(monthOf(today)) })}</h2><${RatePill} /></div>
-        <div class="totals-row">${totals.map((total) => html`<${Total} key=${total.currency} total=${total} />`)}</div>
-      </section>`}
-      ${!rows.length && html`<div class="intro"><h2>${t('wel.title')}</h2><p>${t('wel.body')}</p></div>`}
-    <//>
+    <header class="page-head"><h1><img class="narrow" src="icons/icon.svg" alt="" width="34" height="34" />${t('app.name')}</h1><${SaveButton} /></header>
     ${fee.state === 'ending' && html`<${EndingBar} daysLeft=${fee.daysLeft} />`}
+    ${totals.length > 0 && html`<section class="statement" aria-label=${month}>
+      <header><h2>${month}</h2><${RatePill} /></header>
+      <div class="totals">${totals.map((total) => html`<${Total} key=${total.currency} total=${total} shares=${shares.get(total.currency)} />`)}</div>
+    </section>`}
     <${InstallCard} canHide />
 
-    ${rows.length > 0 && html`<div class="tools">
-      <label class="search"><span class="sr">${t('home.search')}</span><${Icon} name="search" />
-        <input type="search" placeholder=${t('home.search')} value=${text} onInput=${(event) => setText(event.target.value)} /></label>
-      <div class="chips" role="group">${filters.map(([id, label, n]) => html`
-        <button type="button" class="chip" aria-pressed=${filter === id} onClick=${() => setFilter(id)}>${label} <small>${n}</small></button>`)}</div>
-    </div>`}
-
-    <ul class="street">
-      ${found.map((row) => html`<${Plot} key=${row.shop.id} row=${row} today=${today} view=${view} />`)}
-      ${!text && filter === 'all' && html`<li key="new"><a class="plot plot-new" href="#/new">
-        <span class="lot"><span><${Icon} name="plus" /></span></span>
-        <span class="plot-text"><b>${rows.length ? t('home.new') : t('wel.first')}</b></span>
-      </a></li>`}
-    </ul>
-    ${rows.length > 0 && !found.length && html`<p class="nothing">${filter === 'late' && !text ? t('late.none') : t('home.none')}</p>`}
+    ${rows.length > 0 ? html`
+      <div class="tools">
+        <h2>${t('tab.shops')}</h2>
+        <label class="search"><span class="sr">${t('home.search')}</span><${Icon} name="search" />
+          <input type="search" placeholder=${t('home.search')} value=${text} onInput=${(event) => setText(event.target.value)} /></label>
+        <div class="filters" role="group">${filters.map(([id, label, n]) => html`
+          <button type="button" aria-pressed=${filter === id} onClick=${() => setFilter(id)}>${label} <small>${n}</small></button>`)}</div>
+        <a class="btn primary slim" href="#/new"><${Icon} name="plus" />${t('home.new')}</a>
+      </div>
+      ${found.length > 0 ? html`<div class="table">
+        <p class="table-head" aria-hidden="true"><span></span><span>${t('form.name')}</span><span>${t('form.tenant')}</span><span>${t('form.price')}</span><span>${t('home.year')}</span><span>${t('shop.owes')}</span><span></span></p>
+        <ul>${found.map((row) => html`<${Row} key=${row.shop.id} row=${row} today=${today} view=${view} />`)}</ul>
+      </div>`
+      : html`<p class="nothing">${filter === 'late' && !text ? t('late.none') : t('home.none')}</p>`}`
+    : html`<section class="first">
+        <span class="thumb"><${Icon} name="building-store" /></span>
+        <h2>${t('wel.title')}</h2><p>${t('wel.body')}</p>
+        <a class="btn primary" href="#/new"><${Icon} name="plus" />${t('wel.first')}</a>
+      </section>`}
   </main>`;
 }

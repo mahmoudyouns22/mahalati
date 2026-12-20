@@ -6,5 +6,5 @@ export function applyTheme(choice = 'auto', now = new Date()) {
   const root = document.documentElement;
   if (root.dataset.theme === (night ? 'night' : 'day')) return;
   root.dataset.theme = night ? 'night' : 'day';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#0a1530' : '#8ec5ee');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#0d0f14' : '#f3f4f7');
 }

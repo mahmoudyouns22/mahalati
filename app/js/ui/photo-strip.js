@@ -1,4 +1,4 @@
-// The photos of a shop: a strip to add and browse them, and a full-screen viewer.
+// The photos of a shop: the first one large, the rest under it, and a full-screen viewer.
 
 import { html, useState, useEffect, useLayoutEffect, useRef } from '../../vendor/preact.js';
 import { Icon, IconButton, useApp, useBusy, usePhotoUrl, toast } from './parts.js';
@@ -7,6 +7,15 @@ import { loadFullPhoto } from '../sync.js';
 import { back } from '../router.js';
 import { isoDate } from '../dates.js';
 import { t, dateLabel } from '../i18n.js';
+
+const SHOWN = 9;
+
+/** The shop's main picture. The small copy shows at once and the clear one replaces it. */
+function Cover({ photo }) {
+  const { store, saver } = useApp();
+  const url = usePhotoUrl(() => loadFullPhoto(store, saver.client, photo.id), photo.id);
+  return html`<img src=${url ?? store.thumbs.get(photo.id)?.thumb} alt="" />`;
+}
 
 export function PhotoStrip({ row }) {
   const { store } = useApp();
@@ -17,16 +26,23 @@ export function PhotoStrip({ row }) {
     event.target.value = '';
     if (files.length) run(async () => { if ((await addPhotos(store, shop.id, files)).length) toast(t('photo.bad')); });
   };
-  return html`<section class="photos" aria-label=${t('shop.photos')}>
-    ${!photos.length && html`<p class="quiet">${t('shop.noPhotos')}</p>`}
-    <ul class="strip">
-      ${photos.map((p, i) => html`<li key=${p.id}><a href=${`#/shop/${shop.id}/photo/${p.id}`} aria-label=${t('photo.of', { n: i + 1, total: photos.length })}>
-        <img src=${store.thumbs.get(p.id)?.thumb} alt="" loading="lazy" /></a></li>`)}
-      <li class="touch-only"><label class="add-photo" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${pick} disabled=${busy} />
-        <${Icon} name=${busy ? 'loader-2' : 'camera'} /><span>${busy ? t('photo.adding') : t('photo.camera')}</span></label></li>
-      <li><label class="add-photo" aria-busy=${busy}><input class="sr" type="file" accept="image/*" multiple onChange=${pick} disabled=${busy} />
-        <${Icon} name=${busy ? 'loader-2' : 'photo-plus'} /><span>${busy ? t('photo.adding') : t('photo.file')}</span></label></li>
-    </ul>
+  const shown = photos.slice(0, SHOWN);
+  const more = photos.length - shown.length;
+  return html`<section class="photos card" aria-label=${t('shop.photos')}>
+    ${photos.length > 0 && html`<ul class="strip">
+      ${shown.map((p, i) => html`<li key=${p.id}><a href=${`#/shop/${shop.id}/photo/${p.id}`} aria-label=${t('photo.of', { n: i + 1, total: photos.length })}>
+        ${i ? html`<img src=${store.thumbs.get(p.id)?.thumb} alt="" loading="lazy" />` : html`<${Cover} photo=${p} />`}
+        ${more > 0 && i === SHOWN - 1 && html`<b dir="ltr">+${more}</b>`}</a></li>`)}
+    </ul>`}
+    ${!photos.length && html`<label class="photo-empty" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${pick} disabled=${busy} />
+      <${Icon} name=${busy ? 'loader-2' : 'camera'} /><span>${busy ? t('photo.adding') : t('shop.noPhotos')}</span></label>`}
+    <div class="photos-add">
+      <p><b>${t('shop.photos')}</b>${photos.length ? html` <small>${photos.length}</small>` : ''}</p>
+      <label class="btn slim touch-only" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${pick} disabled=${busy} />
+        <${Icon} name=${busy ? 'loader-2' : 'camera'} />${busy ? t('photo.adding') : t('photo.camera')}</label>
+      <label class="btn slim" aria-busy=${busy}><input class="sr" type="file" accept="image/*" multiple onChange=${pick} disabled=${busy} />
+        <${Icon} name=${busy ? 'loader-2' : 'photo-plus'} />${busy ? t('photo.adding') : t('photo.file')}</label>
+    </div>
   </section>`;
 }
 

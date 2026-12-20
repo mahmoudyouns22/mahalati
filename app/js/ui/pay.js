@@ -75,7 +75,7 @@ export function PaySheet({ row, paymentId }) {
 
   return html`<${Sheet} title=${old ? t('pay.editTitle') : t('pay.title')} onClose=${close} class="pay" foot=${html`
       ${old && html`<button type="button" class="btn danger" onClick=${remove} disabled=${busy}><${Icon} name="trash" />${t('delete')}</button>`}
-      <button type="button" class="btn gold grow" onClick=${save} disabled=${busy}><${Icon} name="check" />${t('pay.save')}</button>`}>
+      <button type="button" class="btn primary grow" onClick=${save} disabled=${busy}><${Icon} name="check" />${t('pay.save')}</button>`}>
     <p class="pay-who">${tenancy.name}<small>${shop.name}</small></p>
     <div class="pay-amount"><${AmountInput} value=${amount} currency=${paidIn} onSwap=${swap} onValue=${(n) => { setError(null); setAmount(n); }}
       aria-label=${t('form.needAmount')} inputmode="none" placeholder="0" autofocus onKeyDown=${(event) => { if (event.key === 'Enter') save(); }} /></div>

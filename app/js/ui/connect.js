@@ -54,14 +54,14 @@ export function Connect({ onDone }) {
     <${Choice} name="way" hideLabel label=${t('con.title')} value=${way} onChange=${(id) => { setWay(id); setError(null); }} options=${[['scan', t('con.scan'), 'qrcode'], ['key', t('con.key'), 'key']]} />
     ${way === 'scan' ? html`
       <p>${t('con.scanHint')}</p>
-      <label class="btn gold" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${scan} disabled=${busy} />
+      <label class="btn primary" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${scan} disabled=${busy} />
         <${Icon} name=${busy ? 'loader-2' : 'camera'} />${busy ? t('con.checking') : t('con.scanGo')}</label>`
     : html`
       <a class="btn" href=${keyPage(...address.split('/'))} target="_blank" rel="noopener"><${Icon} name="external-link" />${t('con.open')}</a>
       <p>${t('con.pick', { repo: address.split('/')[1] ?? '' })}</p>
       <${Field} label=${t('con.repo')}><input type="text" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck=${false} value=${address} onInput=${(event) => setAddress(event.target.value)} /><//>
       <${Field} label=${t('con.paste')}><input type="password" dir="ltr" autocomplete="off" value=${token} onInput=${(event) => setToken(event.target.value)} onKeyDown=${(event) => { if (event.key === 'Enter') paste(); }} /><//>
-      <button type="button" class="btn gold" onClick=${paste} disabled=${busy}><${Icon} name=${busy ? 'loader-2' : 'link'} />${busy ? t('con.checking') : t('con.go')}</button>`}
+      <button type="button" class="btn primary" onClick=${paste} disabled=${busy}><${Icon} name=${busy ? 'loader-2' : 'link'} />${busy ? t('con.checking') : t('con.go')}</button>`}
     ${error && html`<p class="field-error" role="alert"><${Icon} name="alert-triangle" />${error}</p>`}
   </div>`;
 }
@@ -80,6 +80,6 @@ export function PairSheet() {
     <p>${t('pair.steps')}</p>
     <p class="field-error"><${Icon} name="alert-triangle" />${t('pair.warn')}</p>
     ${svg ? html`<div class="qr" dangerouslySetInnerHTML=${{ __html: svg }}></div>`
-      : html`<button type="button" class="btn gold" onClick=${() => setShown(true)}><${Icon} name="qrcode" />${t('pair.show')}</button>`}
+      : html`<button type="button" class="btn primary" onClick=${() => setShown(true)}><${Icon} name="qrcode" />${t('pair.show')}</button>`}
   <//>`;
 }

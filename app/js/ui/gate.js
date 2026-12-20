@@ -2,7 +2,6 @@
 
 import { html, useState, useEffect, useRef } from '../../vendor/preact.js';
 import { Icon, Sheet, Field, useApp, useBusy, toast, errorText } from './parts.js';
-import { Sky } from './home.js';
 import { Connect } from './connect.js';
 import { pinMatches, waitAfter } from '../pin.js';
 import { subscriptionState } from '../subscription.js';
@@ -11,9 +10,15 @@ import { waLink } from '../whatsapp.js';
 import { daysBetween } from '../dates.js';
 import { t, count, languages, lang } from '../i18n.js';
 
+/** The dark side of every screen that comes before the app. Its pattern is a page of months, the same marks the app is built on. */
+const Brand = ({ children }) => html`<div class="brand">
+  <span class="brand-months" aria-hidden="true">${Array.from({ length: 96 }, (_, i) => html`<i class=${(i * 7 + (i >> 3) * 5) % 11 < 4 ? 'on' : ''}></i>`)}</span>
+  ${children ?? html`<img src="icons/icon.svg" alt="" width="72" height="72" /><p><b>${t('app.name')}</b></p>`}
+</div>`;
+
 export function ChooseLanguage() {
   const { store } = useApp();
-  return html`<main id="main" class="gate"><${Sky}><img class="gate-logo" src="icons/icon.svg" alt="" width="112" height="112" /><//>
+  return html`<main id="main" class="gate"><${Brand} />
     <div class="gate-body">${languages.map((l) => html`<button type="button" class="btn big-choice" lang=${l.id} onClick=${() => store.setMeta('lang', l.id)}>${l.name}</button>`)}</div></main>`;
 }
 
@@ -21,12 +26,12 @@ export function ChooseLanguage() {
 export function Activate() {
   const [open, setOpen] = useState(false);
   return html`<main id="main" class="gate">
-    <${Sky}><img class="gate-logo" src="icons/icon.svg" alt="" width="112" height="112" /><//>
+    <${Brand} />
     <div class="gate-body">
-      <h1>${t('app.name')}</h1>
+      <h1>${open ? t('act.title') : t('wel.title')}</h1>
       ${open ? html`<${Connect} />` : html`
         <p>${t('wel.body')}</p>
-        <button type="button" class="btn gold" onClick=${() => setOpen(true)}><${Icon} name="key" />${t('act.title')}</button>
+        <button type="button" class="btn primary" onClick=${() => setOpen(true)}><${Icon} name="key" />${t('act.title')}</button>
         <a class="btn" href=${`./?demo=${lang()}`}><${Icon} name="building-store" />${t('act.demo')}</a>
         <p class="quiet">${t('act.help')}</p>`}
     </div></main>`;
@@ -96,7 +101,7 @@ export function PinGate({ onOpen }) {
     <p class="field-error" role="alert">${left > 0 ? t('pin.wait', { n: left }) : note}</p>
     ${forgot ? html`<div class="gate-body">
         <${Field} label=${t('con.paste')} hint=${t('pin.forgotNote')}><input type="password" dir="ltr" autocomplete="off" value=${key} onInput=${(event) => setKey(event.target.value)} /><//>
-        <button type="button" class="btn gold" onClick=${recover}><${Icon} name="lock-open" />${t('pin.open')}</button></div>`
+        <button type="button" class="btn primary" onClick=${recover}><${Icon} name="lock-open" />${t('pin.open')}</button></div>`
       : html`<${CodeEntry} onCode=${check} disabled=${left > 0} />
         <button type="button" class="btn slim" onClick=${() => { setNote(null); setForgot(true); }}>${t('pin.forgot')}</button>`}
   </main>`;
@@ -120,8 +125,9 @@ export function Locked() {
     else if (subscriptionState(store.meta.get('subscription'), today).state === 'locked') toast(t('sub.still'));
   });
   return html`<main id="main" class="gate">
-    <${Sky}><span class="gate-shut"><span></span></span><//>
-    <div class="gate-body">
+    <${Brand} />
+    <div class="gate-body gate-lock">
+      <span class="gate-icon"><${Icon} name="lock" /></span>
       <h1>${t('sub.lockedTitle')}</h1>
       <p>${t('sub.lockedBody')}</p>
       <${Seller} phone=${store.meta.get('subscription')?.contactPhone} />
@@ -137,7 +143,7 @@ export function EndingNotice({ daysLeft }) {
   const seen = store.meta.get('endingSeen');
   if (seen && daysBetween(seen, today) < (daysLeft > 7 ? 7 : 1)) return null;
   const close = () => store.setMeta('endingSeen', today);
-  return html`<${Sheet} title=${endingText(daysLeft)} onClose=${close} foot=${html`<button type="button" class="btn gold grow" onClick=${close}>${t('sub.later')}</button>`}>
+  return html`<${Sheet} title=${endingText(daysLeft)} onClose=${close} foot=${html`<button type="button" class="btn primary grow" onClick=${close}>${t('sub.later')}</button>`}>
     <p>${t('sub.call')}</p>
     <${Seller} phone=${store.meta.get('subscription')?.contactPhone} />
   <//>`;

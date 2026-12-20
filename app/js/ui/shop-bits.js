@@ -1,0 +1,48 @@
+// What stands for a shop anywhere in the app: its kind, its photo, its status in words, and its last year.
+
+import { html } from '../../vendor/preact.js';
+import { Icon, useApp } from './parts.js';
+import { amount, count, dateLabel, monthLabel, t } from '../i18n.js';
+import { money } from '../format.js';
+import { inView } from '../rate.js';
+import { addMonths, monthOf } from '../dates.js';
+
+export const TYPES = {
+  barber: 'scissors', market: 'basket', phones: 'device-mobile', restaurant: 'tools-kitchen-2',
+  cafe: 'coffee', pharmacy: 'pill', clothes: 'shirt', bakery: 'bread', sweets: 'cake', gold: 'diamond',
+  shoes: 'shoe', laundry: 'wash-machine', gym: 'barbell', workshop: 'tool', office: 'briefcase', other: 'building-store',
+};
+export const typeIcon = (type) => TYPES[type] ?? TYPES.other;
+
+/** The shop's main photo. Until one is taken, a camera stands in its place. */
+export function Thumb({ row, class: extra = '' }) {
+  const { store } = useApp();
+  const picture = row.photos[0] && store.thumbs.get(row.photos[0].id)?.thumb;
+  return html`<span class=${`thumb ${extra}`}>${picture ? html`<img src=${picture} alt="" decoding="async" />` : html`<${Icon} name="camera" />`}</span>`;
+}
+
+/** The state in words, because colour alone is not enough. `short` is for places that already show the amount. */
+export function statusOf({ book, tenancy, shop, today, view }, short = false) {
+  if (!book) return { tone: 'soft', icon: 'key', text: short || !shop.price ? t('st.vacant') : amount(...inView(shop.price, shop.currency, view)) };
+  if (book.state === 'late' && book.lateMonths) return { tone: 'late', icon: 'alert-triangle', text: t('st.late', { months: count(book.lateMonths, 'month') }) };
+  if (book.state === 'late' || book.state === 'part') {
+    const text = !short ? t('st.left', { amount: money(...inView(book.overdue, tenancy.currency, view)) }) : book.state === 'late' ? t('st.old') : t('st.part');
+    return { tone: book.state, icon: 'coins', text };
+  }
+  if (book.state === 'today') return { tone: 'part', icon: 'calendar-due', text: t('st.today') };
+  if (book.state === 'soon') return { tone: 'soft', icon: 'calendar', text: t('st.soon', { date: dateLabel(book.next.due) }) };
+  const ahead = book.paidUntil && book.paidUntil > monthOf(today);
+  return { tone: 'paid', icon: ahead ? 'checks' : 'check', text: ahead ? t('st.until', { month: monthLabel(book.paidUntil) }) : t('st.paid') };
+}
+
+export const Status = ({ status }) => html`<span class=${`status ${status.tone}`}><${Icon} name=${status.icon} />${status.text}</span>`;
+
+/** The last twelve months as twelve marks, oldest first. The status beside it says the same in words. */
+export function Year({ book, today }) {
+  const known = new Map(book?.months.map((m) => [m.month, m]));
+  const now = monthOf(today);
+  return html`<span class="marks" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => {
+    const m = known.get(addMonths(now, i - 11));
+    return html`<i data-state=${m?.state ?? 'none'} style=${m?.state === 'part' ? { '--done': `${Math.round((m.paid / m.rent) * 100)}%` } : undefined}></i>`;
+  })}</span>`;
+}

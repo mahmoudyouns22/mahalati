@@ -2,14 +2,14 @@
 
 import { html, useState, useEffect, useLayoutEffect, useRef } from '../../vendor/preact.js';
 import { Icon, IconButton, Sheet, Field, useApp, useBusy, toast } from './parts.js';
-import { Status, statusOf, typeIcon } from './front.js';
+import { Status, statusOf, typeIcon } from './shop-bits.js';
 import { icons } from './icons.js';
 import { place, readPlace, directionsLink } from '../geo.js';
 import { back } from '../router.js';
 import { t, lang } from '../i18n.js';
 
 const IRAQ = { center: [44.1, 35.4], zoom: 5.4 };
-const STYLE = { day: 'https://tiles.openfreemap.org/styles/bright', night: 'https://tiles.openfreemap.org/styles/fiord' };
+const STYLE = { day: 'https://tiles.openfreemap.org/styles/positron', night: 'https://tiles.openfreemap.org/styles/fiord' };
 const theme = () => document.documentElement.dataset.theme;
 
 let library;
@@ -147,7 +147,7 @@ export function MapPage({ sheet }) {
       : !placed.length && html`<div class="map-note"><b>${t('map.none')}</b><p>${t('map.noneBody')}</p></div>`}
     ${row && html`<section class="map-card">
       <div><b>${row.shop.name}</b><p class="quiet">${row.tenancy?.name ?? t('st.vacant')}</p><${Status} status=${statusOf({ ...row, today, view })} /></div>
-      <div class="pair"><a class="btn gold" href=${`#/shop/${row.shop.id}`}>${t('map.open')}</a>
+      <div class="pair"><a class="btn primary" href=${`#/shop/${row.shop.id}`}>${t('map.open')}</a>
       <a class="btn" href=${directionsLink(row.shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${t('map.go')}</a></div>
     </section>`}
     ${sheet === 'missing' && html`<${Sheet} title=${t('map.missing', { n: missing.length })} onClose=${() => back('/map')}>
@@ -157,14 +157,18 @@ export function MapPage({ sheet }) {
   </main>`;
 }
 
-const Pin = () => html`<span class="pin paid lone"><${Icon} name="building-store" /></span>`;
+function Pin({ row }) {
+  const thumb = row.photos[0] && useApp().store.thumbs.get(row.photos[0].id)?.thumb;
+  return html`<span class="pin paid lone">${thumb ? html`<img src=${thumb} alt="" />` : html`<${Icon} name=${typeIcon(row.shop.type)} />`}</span>`;
+}
 
-export function MiniMap({ geo }) {
+export function MiniMap({ row }) {
+  const { geo } = row.shop;
   const box = useRef();
   const center = [geo.lng, geo.lat];
   const [map, failed] = useMap(box, { center, zoom: 15, interactive: false }, { whenVisible: true });
   useEffect(() => { map?.jumpTo({ center }); }, [map, geo.lng, geo.lat]);
-  return html`<div class="mini-map"><div class="map-box" ref=${box}></div><${Pin} />${failed && html`<p class="map-note">${t('map.offline')}</p>`}</div>`;
+  return html`<div class="mini-map"><div class="map-box" ref=${box}></div><${Pin} row=${row} />${failed && html`<p class="map-note">${t('map.offline')}</p>`}</div>`;
 }
 
 /** The map moves under a pin fixed in the middle. Standing in the shop works even with no internet. */
@@ -214,14 +218,14 @@ export function PlacePicker({ row }) {
 
   return html`<dialog ref=${dialog} class="place" aria-label=${t('shop.place')} onCancel=${(event) => { event.preventDefault(); close(); }}>
     <header class="sheet-head"><h2>${shop.name}</h2><${IconButton} icon="x" label=${t('close')} onClick=${close} /></header>
-    <div class="place-map"><div class="map-box" ref=${box}></div>${!failed && html`<${Pin} />`}${failed && html`<p class="map-note"><${Icon} name="cloud-off" />${t('map.offline')}</p>`}</div>
+    <div class="place-map"><div class="map-box" ref=${box}></div>${!failed && html`<${Pin} row=${row} />`}${failed && html`<p class="map-note"><${Icon} name="cloud-off" />${t('map.offline')}</p>`}</div>
     <div class="place-tools">
       ${note ? html`<p class=${note.bad ? 'field-error' : 'quiet'} role="status"><${Icon} name=${note.bad ? 'alert-triangle' : 'current-location'} />${note.text}</p>` : html`<p class="quiet">${t('map.hint')}</p>`}
       <button type="button" class="btn" onClick=${here} disabled=${looking}><${Icon} name=${looking ? 'loader-2' : 'current-location'} />${looking ? t('map.looking') : t('map.here')}</button>
       <${Field} label=${t('map.paste')}><input type="text" dir="ltr" autocomplete="off" placeholder="33.31, 44.36" onInput=${paste} /><//>
       <div class="pair">
         ${shop.geo && html`<button type="button" class="btn danger" disabled=${busy} onClick=${() => save(null, t('map.remove'))}><${Icon} name="trash" />${t('map.remove')}</button>`}
-        <button type="button" class="btn gold grow" disabled=${busy || !spot} onClick=${() => save(spot, t('map.saved'))}><${Icon} name="check" />${t('map.save')}</button>
+        <button type="button" class="btn primary grow" disabled=${busy || !spot} onClick=${() => save(spot, t('map.saved'))}><${Icon} name="check" />${t('map.save')}</button>
       </div>
     </div>
   </dialog>`;

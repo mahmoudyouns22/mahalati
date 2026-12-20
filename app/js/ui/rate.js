@@ -31,7 +31,7 @@ export function RateField({ rate, error, ...rest }) {
 export function RatePill() {
   const { store } = useApp();
   const rate = store.get('setting', 'rate');
-  return html`<a class="rate" href="#/rate"><${Icon} name="arrows-exchange" />${rate ? html`<span>${t('rate.pill')} <b>${grouped(rate.per100)}</b></span>` : t('rate.title')}</a>`;
+  return html`<a class="rate" href="#/rate"><${Icon} name="arrows-exchange" />${rate ? html`<span>${t('rate.pill')} = <b>${grouped(rate.per100)}</b></span>` : t('rate.title')}</a>`;
 }
 
 export function RateSheet({ onClose }) {
@@ -46,7 +46,7 @@ export function RateSheet({ onClose }) {
     await store.setMeta('showIn', show === 'own' ? null : show);
     return onClose();
   });
-  return html`<${Sheet} title=${t('rate.title')} onClose=${onClose} foot=${html`<button type="button" class="btn gold grow" onClick=${save} disabled=${busy}><${Icon} name="check" />${t('save')}</button>`}>
+  return html`<${Sheet} title=${t('rate.title')} onClose=${onClose} foot=${html`<button type="button" class="btn primary grow" onClick=${save} disabled=${busy}><${Icon} name="check" />${t('save')}</button>`}>
     <${RateField} rate=${{ ...rate, setTyped: (n) => { setError(null); rate.setTyped(n); } }} error=${error} autofocus onKeyDown=${(event) => { if (event.key === 'Enter') save(); }} />
     <${Choice} name="show" label=${t('rate.show')} value=${show} onChange=${setShow} options=${[['own', t('rate.own')], ...CURRENCIES()]} />
     <p class="quiet">${t('rate.note')}</p>

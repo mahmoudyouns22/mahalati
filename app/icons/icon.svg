@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-<defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1733"/><stop offset="1" stop-color="#1f3a66"/></linearGradient>
-<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a3"/><stop offset="1" stop-color="#ffb648"/></linearGradient></defs>
-<rect width="512" height="512" rx="112" fill="url(#n)"/>
-<rect x="80" y="152" width="352" height="282" fill="#2f4f82"/>
-<rect x="100" y="206" width="312" height="212" fill="url(#g)"/>
-<path fill="#d98c24" d="M100 372h312v8h-312zM130 334h44v38h-44zM186 318h30v54h-30zM300 326h54v46h-54zM364 344h26v28h-26z"/>
-<path fill="#a7b2ca" d="M100 206h312v17h-312z"/><path fill="#8b97b4" d="M100 223h312v17h-312z"/><path fill="#a7b2ca" d="M100 240h312v17h-312z"/><path fill="#8b97b4" d="M100 257h312v17h-312z"/><path fill="#a7b2ca" d="M100 274h312v17h-312z"/><path fill="#66738f" d="M100 291h312v10h-312z"/>
-<path fill="#ffbe3d" d="M56 126h50v92a25 25 0 0 1-50 0z"/><path fill="#fff1d2" d="M106 126h50v92a25 25 0 0 1-50 0z"/><path fill="#ffbe3d" d="M156 126h50v92a25 25 0 0 1-50 0z"/><path fill="#fff1d2" d="M206 126h50v92a25 25 0 0 1-50 0z"/><path fill="#ffbe3d" d="M256 126h50v92a25 25 0 0 1-50 0z"/><path fill="#fff1d2" d="M306 126h50v92a25 25 0 0 1-50 0z"/><path fill="#ffbe3d" d="M356 126h50v92a25 25 0 0 1-50 0z"/><path fill="#fff1d2" d="M406 126h50v92a25 25 0 0 1-50 0z"/><path fill="#0c1733" fill-opacity=".16" d="M56 126h400v14h-400z"/>
-<path fill="#cfd9ea" d="M62 418h388v22h-388z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" rx="112" fill="#1f3fae"/><path fill="#fff" d="M149.8 312.4Q149.8 214.1 236.3 214.1L322.4 214.1Q320.9 190.9 308.1 177.9Q295.3 165.0 276.1 165.0Q256.4 165.0 246.4 174.6Q236.3 184.2 232.8 199.2L189.9 185.4Q193.5 162.6 202.3 147.3Q211.2 131.9 223.2 122.9Q235.2 113.9 248.7 109.9Q262.3 106 275.3 106Q315.4 106 338.8 136.5Q362.2 166.9 362.2 223.2L362.2 273.1L236.3 273.1Q224.6 273.1 216.9 274.9Q209.2 276.6 204.9 281.0Q200.6 285.3 198.8 293.0Q197.0 300.6 197.0 312.4L197.0 406L149.8 406Z"/></svg>

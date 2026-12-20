@@ -26,6 +26,6 @@ export function InstallCard({ canHide }) {
   }, []);
   if (demo || installed() || !(offer || iphone()) || (canHide && store.meta.get('installLater'))) return null;
   return html`<section class="install"><${Icon} name="download" /><div><b>${t('ins.title')}</b><p>${iphone() ? t('ins.ios') : t('ins.body')}</p></div>
-    <div class="install-go">${offer && html`<button type="button" class="btn gold slim" onClick=${() => offer.prompt()}>${t('ins.go')}</button>`}
+    <div class="install-go">${offer && html`<button type="button" class="btn primary slim" onClick=${() => offer.prompt()}>${t('ins.go')}</button>`}
       ${canHide && html`<button type="button" class="btn slim" onClick=${() => store.setMeta('installLater', true)}>${t('ins.later')}</button>`}</div></section>`;
 }

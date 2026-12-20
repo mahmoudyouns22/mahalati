@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ledger, newRent, rentFor, monthSummary, byUrgency, shutter } from '../app/js/accounts.js';
+import { ledger, newRent, rentFor, monthSummary, byUrgency } from '../app/js/accounts.js';
 
 const tenancy = (over = {}) => ({
   id: 't', startDate: '2026-03-01', dueDay: 1, firstMonth: '2026-03', oldDebt: 0, currency: 'IQD',
@@ -16,14 +16,12 @@ test('existing tenant: total paid so far gives what is left', () => {
   assert.equal(book.state, 'part');
   assert.equal(book.lateMonths, 1);
   assert.equal(book.paidUntil, '2026-11');
-  assert.ok(Math.abs(shutter(book) - 0.375) < 1e-9);
 });
 
-test('nothing paid for a month is late, and the shutter is fully down', () => {
+test('nothing paid for a month is late', () => {
   const book = ledger(tenancy(), pay(3600000), TODAY);
   assert.equal(book.state, 'late');
   assert.equal(book.owed, 400000);
-  assert.equal(shutter(book), 1);
 });
 
 test('two months behind', () => {

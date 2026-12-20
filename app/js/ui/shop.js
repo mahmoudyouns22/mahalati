@@ -1,9 +1,8 @@
-// One shop: its front, what the tenant owes, the months, payments, photos and place.
+// One shop: what the tenant owes, the months, payments, photos, details and place.
 
 import { html, useState } from '../../vendor/preact.js';
 import { Icon, IconButton, Menu, Sheet, useApp, useBusy, toast } from './parts.js';
-import { Front, Status, statusOf } from './front.js';
-import { Sky } from './home.js';
+import { Status, statusOf } from './shop-bits.js';
 import { SaveButton } from './save-button.js';
 import { PhotoStrip } from './photo-strip.js';
 import { MiniMap } from './map.js';
@@ -31,7 +30,7 @@ function Actions({ row }) {
   const { shop, tenancy } = row;
   const { href, onClick } = useReminder(row);
   return html`<div class="actions">
-    <a class="btn gold" href=${`#/shop/${shop.id}/pay`}><${Icon} name="coins" />${t('act.pay')}</a>
+    <a class="btn primary" href=${`#/shop/${shop.id}/pay`}><${Icon} name="coins" />${t('act.pay')}</a>
     ${href
       ? html`<a class="btn wa" href=${href} target="_blank" rel="noopener" onClick=${onClick}><${Icon} name="brand-whatsapp" />${t('act.whatsapp')}</a>
           <a class="btn" href=${`tel:${tenancy.phone.replace(/[^\d+]/g, '')}`}><${Icon} name="phone" />${t('act.call')}</a>`
@@ -39,7 +38,7 @@ function Actions({ row }) {
   </div>`;
 }
 
-/** The months as windows of one building: lit when paid, dark when not. */
+/** A year of rent, one box for each month: quiet when paid, coloured only when something is missing. */
 function Months({ row, today }) {
   const { tenancy, book } = row;
   const thisYear = yearOf(today);
@@ -53,7 +52,7 @@ function Months({ row, today }) {
     return known.get(month) ?? { month, state: outside ? 'none' : 'next', rent: outside ? 0 : rentFor(tenancy, month), due: dueDate(tenancy, month) };
   });
   const words = { paid: () => t('st.paid'), soon: (m) => t('st.soon', { date: dateLabel(m.due) }), next: (m) => t('st.soon', { date: dateLabel(m.due) }), today: () => t('st.today'), none: () => '' };
-  return html`<section class="block">
+  return html`<section class="block card months">
     <header class="block-head"><h2>${t('shop.months')}</h2>
       ${first < last && html`<div class="years">
         <button type="button" class="icon-btn back" aria-label=${year - 1} disabled=${year <= first} onClick=${() => setYear(year - 1)}><${Icon} name="chevron-right" flip /></button>
@@ -62,9 +61,10 @@ function Months({ row, today }) {
       </div>`}
       ${first === last && html`<b class="year">${year}</b>`}
     </header>
-    <ul class="tower">${panes.map((m) => html`<li key=${m.month} class="pane" data-state=${m.state} aria-label=${`${monthLabel(m.month)} ${(words[m.state] ?? ((x) => t('st.left', { amount: grouped(x.left) })))(m)}`}>
-      <span class="pane-glass">${m.state === 'paid' && html`<${Icon} name="check" />`}${(m.state === 'late' || m.state === 'part' || m.state === 'today') && html`<b>${grouped(m.left)}</b>`}</span>
-      <small>${shortMonth(m.month)}</small>
+    <ul class="year-grid">${panes.map((m) => html`<li key=${m.month} class="pane" data-state=${m.state} aria-label=${`${monthLabel(m.month)} ${(words[m.state] ?? ((x) => t('st.left', { amount: grouped(x.left) })))(m)}`}>
+      <small>${shortMonth(m.month)}${m.state === 'paid' && html`<${Icon} name="check" />`}</small>
+      <b>${m.state !== 'none' && grouped(m.state === 'paid' || !m.left ? m.rent : m.left)}</b>
+      ${m.state === 'part' && html`<i style=${{ '--done': `${Math.round((m.paid / m.rent) * 100)}%` }}></i>`}
     </li>`)}</ul>
   </section>`;
 }
@@ -73,7 +73,7 @@ function Payments({ row }) {
   const { shop, tenancy, payments } = row;
   const [all, setAll] = useState(false);
   const shown = all ? payments : payments.slice(0, 5);
-  return html`<section class="block">
+  return html`<section class="block card payments">
     <header class="block-head"><h2>${t('shop.payments')}</h2></header>
     ${!payments.length && html`<p class="quiet">${t('pay.none')}</p>`}
     <ul class="list">${shown.map((p) => html`<li key=${p.id}>
@@ -85,11 +85,12 @@ function Payments({ row }) {
   </section>`;
 }
 
-function Place({ shop }) {
-  return html`<section class="block">
+function Place({ row }) {
+  const { shop } = row;
+  return html`<section class="block card place-block">
     <header class="block-head"><h2>${t('shop.place')}</h2>${shop.geo && html`<a class="btn slim" href=${`#/shop/${shop.id}/place`}>${t('map.change')}</a>`}</header>
     ${shop.geo
-      ? html`<${MiniMap} geo=${shop.geo} /><a class="btn" href=${directionsLink(shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${t('map.go')}</a>`
+      ? html`<${MiniMap} row=${row} /><a class="btn" href=${directionsLink(shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${t('map.go')}</a>`
       : html`<a class="btn" href=${`#/shop/${shop.id}/place`}><${Icon} name="map-pin-plus" />${t('map.set')}</a>`}
   </section>`;
 }
@@ -98,7 +99,7 @@ const span = ({ firstMonth, endMonth }) => (endMonth && endMonth !== firstMonth 
 
 function Past({ row }) {
   if (!row.past.length) return null;
-  return html`<section class="block">
+  return html`<section class="block card past">
     <header class="block-head"><h2>${t('shop.past')}</h2></header>
     <ul class="list">${row.past.map(({ tenancy, book }) => html`<li key=${tenancy.id}><a class="line" href=${`#/shop/${row.shop.id}/past/${tenancy.id}`}>
       <span class="line-text"><b>${tenancy.name}</b><small>${span(tenancy)}</small></span>
@@ -122,7 +123,7 @@ export function PastTenant({ row, vacant }) {
     <p class="quiet">${shop.name} (${span(tenancy)})</p>
     <p class=${`owes ${book.owed ? 'late' : 'paid'}`}>${book.owed ? html`<span>${t('shop.owes')}</span><b>${grouped(book.owed)}</b> ${currencyName(tenancy.currency)}` : html`<b class="words">${t('shop.clear')}</b>`}</p>
     <div class="actions">
-      ${book.owed > 0 && html`<a class="btn gold" href=${`#/shop/${shop.id}/settle/${tenancy.id}`}><${Icon} name="coins" />${t('act.pay')}</a>`}
+      ${book.owed > 0 && html`<a class="btn primary" href=${`#/shop/${shop.id}/settle/${tenancy.id}`}><${Icon} name="coins" />${t('act.pay')}</a>`}
       ${href && html`<a class="btn wa" href=${href} target="_blank" rel="noopener" onClick=${onClick}><${Icon} name="brand-whatsapp" />${t('act.whatsapp')}</a>`}
       ${vacant && html`<button type="button" class="btn" onClick=${moveBack} disabled=${busy}><${Icon} name="restore" />${t('leave.back')}</button>`}
     </div>
@@ -156,44 +157,46 @@ export function Shop({ id }) {
     { icon: 'trash', text: t('shop.delete'), danger: true, onClick: remove },
   ].filter(Boolean);
 
+  const since = tenancy && [
+    [t('form.price'), html`${amount(rent, tenancy.currency)} <${Same} n=${rent} currency=${tenancy.currency} />`],
+    [t('form.dueDay'), tenancy.dueDay],
+    [t('form.start'), dateLabel(tenancy.startDate)],
+    tenancy.phone && [t('form.phone'), html`<span dir="ltr">${tenancy.phone}</span>`],
+  ];
+  const facts = [...(since ?? [shop.price > 0 && [t('form.price'), html`${amount(shop.price, shop.currency)} <${Same} n=${shop.price} currency=${shop.currency} />`]]), shop.area && [t('form.area'), shop.area]].filter(Boolean);
+  const notes = [tenancy?.notes, shop.notes].filter(Boolean).join('\n');
+
   return html`<main id="main" class="shop">
-    <div class="shop-side">
-      <${Sky} class="shop-sky">
-        <div class="sky-bar"><${IconButton} icon="arrow-left" flip label=${t('back')} onClick=${() => back('/')} /><span class="grow"></span><${SaveButton} /><${Menu} items=${items} /></div>
-        <h1 class="sr">${shop.name}</h1>
-        <${Front} row=${row} class="big" own />
-      <//>
-      <${PhotoStrip} row=${row} />
-    </div>
-    <div class="shop-main">
-      ${tenancy ? html`
-        <section class="account">
-          <div class="who"><h2>${tenancy.name}</h2><${Status} status=${statusOf({ ...row, today })} /></div>
-          <p class=${`owes ${book.owed ? (book.overdue ? 'late' : 'part') : 'paid'}`}>${book.owed
-            ? html`<span>${t('shop.owes')}</span><b>${grouped(book.owed)}</b> ${currencyName(tenancy.currency)}<${Same} n=${book.owed} currency=${tenancy.currency} />`
-            : html`<b class="words">${t('shop.clear')}</b>`}</p>
-          ${book.oldDebtLeft > 0 && html`<p class="quiet">${t('shop.oldDebt', { amount: amount(book.oldDebtLeft, tenancy.currency) })}</p>`}
-          <${Actions} row=${row} />
-          <ul class="facts">
-            <li><${Icon} name="coins" /><span>${t('shop.monthly', { amount: amount(rent, tenancy.currency) })} <${Same} n=${rent} currency=${tenancy.currency} /></span></li>
-            <li><${Icon} name="calendar" />${t('shop.dueDay', { day: tenancy.dueDay })}</li>
-            <li><${Icon} name="clipboard-check" />${t('shop.since', { date: dateLabel(tenancy.startDate) })}</li>
-            ${shop.area && html`<li><${Icon} name="map-pin" />${shop.area}</li>`}
-            ${tenancy.phone && html`<li><${Icon} name="phone" /><span dir="ltr">${tenancy.phone}</span></li>`}
-          </ul>
-          ${(tenancy.notes || shop.notes) && html`<p class="note">${[tenancy.notes, shop.notes].filter(Boolean).join('\n')}</p>`}
+    <header class="page-head shop-head">
+      <${IconButton} icon="arrow-left" flip label=${t('back')} onClick=${() => back('/')} />
+      <div class="shop-name"><h1>${shop.name}</h1><p class="quiet">${[shop.type && shop.type !== 'other' && t(`type.${shop.type}`), shop.area].filter(Boolean).join(t('list.comma'))}</p></div>
+      <${SaveButton} /><${Menu} items=${items} />
+    </header>
+    <div class="shop-cols">
+      <div class="shop-main">
+        <section class="account card">
+          ${tenancy ? html`
+            <div class="who"><h2>${tenancy.name}</h2><${Status} status=${statusOf({ ...row, today }, true)} /></div>
+            <p class=${`owes ${book.owed ? (book.state === 'late' ? 'late' : 'part') : 'paid'}`}>${book.owed
+              ? html`<span>${t('shop.owes')}</span><b>${grouped(book.owed)}</b> ${currencyName(tenancy.currency)}<${Same} n=${book.owed} currency=${tenancy.currency} />`
+              : html`<b class="words">${t('shop.clear')}</b>`}</p>
+            ${book.oldDebtLeft > 0 && html`<p class="quiet">${t('shop.oldDebt', { amount: amount(book.oldDebtLeft, tenancy.currency) })}</p>`}
+            <${Actions} row=${row} />`
+          : html`
+            <div class="who"><h2>${t('shop.empty')}</h2></div>
+            <div class="actions"><a class="btn primary" href=${`#/shop/${id}/rent`}><${Icon} name="key" />${t('shop.rent')}</a></div>`}
         </section>
-        <${Months} key=${tenancy.id} row=${row} today=${today} />
-        <${Payments} row=${row} />`
-      : html`
-        <section class="account">
-          <div class="who"><h2>${t('shop.empty')}</h2>${shop.price > 0 && html`<p class="quiet">${t('shop.monthly', { amount: amount(shop.price, shop.currency) })} <${Same} n=${shop.price} currency=${shop.currency} /></p>`}</div>
-          <div class="actions"><a class="btn gold" href=${`#/shop/${id}/rent`}><${Icon} name="key" />${t('shop.rent')}</a></div>
-          ${shop.area && html`<ul class="facts"><li><${Icon} name="map-pin" />${shop.area}</li></ul>`}
-          ${shop.notes && html`<p class="note">${shop.notes}</p>`}
+        ${tenancy && html`<${Months} key=${tenancy.id} row=${row} today=${today} /><${Payments} row=${row} />`}
+      </div>
+      <div class="shop-side">
+        <${PhotoStrip} row=${row} />
+        ${(facts.length > 0 || notes) && html`<section class="card details">
+          <dl class="facts">${facts.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
+          ${notes && html`<p class="note">${notes}</p>`}
         </section>`}
-      <${Place} shop=${shop} />
-      <${Past} row=${row} />
+        <${Place} row=${row} />
+        <${Past} row=${row} />
+      </div>
     </div>
   </main>`;
 }

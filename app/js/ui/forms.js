@@ -2,7 +2,7 @@
 
 import { html, useState } from '../../vendor/preact.js';
 import { Icon, Sheet, Field, AmountInput, Choice, useApp, useBusy, toast } from './parts.js';
-import { TYPES } from './front.js';
+import { TYPES } from './shop-bits.js';
 import { CURRENCIES, PriceFields, usePrice } from './rate.js';
 import { ledger, newRent, rentFor } from '../accounts.js';
 import { convert } from '../rate.js';
@@ -114,7 +114,7 @@ function tenancyChanges(f, shopId, price, currency, today) {
   return changes;
 }
 
-const SaveFoot = ({ onSave, busy, label }) => html`<button type="button" class="btn gold grow" onClick=${onSave} disabled=${busy}><${Icon} name="check" />${label ?? t('save')}</button>`;
+const SaveFoot = ({ onSave, busy, label }) => html`<button type="button" class="btn primary grow" onClick=${onSave} disabled=${busy}><${Icon} name="check" />${label ?? t('save')}</button>`;
 
 /** Moves to the first field with a problem, so it is never hidden above or below the screen. */
 const showErrors = (setErrors, errors) => {

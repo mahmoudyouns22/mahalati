@@ -126,12 +126,3 @@ export function byUrgency(a, b) {
   if (a.book.state === 'soon') return a.book.next.due < b.book.next.due ? -1 : 1;
   return b.book.lateMonths - a.book.lateMonths || a.shop.createdAt - b.shop.createdAt;
 }
-
-/** How far down the shutter is: 0 open and lit, 1 fully closed. */
-export function shutter(book) {
-  if (!book) return 0;
-  if (book.state === 'late') return 1;
-  if (book.state !== 'part') return 0;
-  const m = book.behind[0];
-  return Math.min(0.8, Math.max(0.3, m.left / m.rent));
-}

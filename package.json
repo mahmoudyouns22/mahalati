@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Shop rentals on one street: who pays what, photos, map, WhatsApp reminders.",
+  "description": "Shop rentals: who pays what, photos, map, WhatsApp reminders.",
   "scripts": {
     "dev": "node tools/serve.mjs",
     "test": "node --test \"tests/*.test.mjs\"",

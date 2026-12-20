@@ -88,7 +88,7 @@ function Versions() {
       return html`<li key=${version.sha}>
         <button type="button" class="line" aria-expanded=${open === version.sha} disabled=${i === 0} onClick=${() => setOpen(open === version.sha ? null : version.sha)}>
           <span class="line-icon"><${Icon} name="history" /></span><span class="line-text"><b>${at}</b><small>${[about?.device, what].filter(Boolean).join(t('list.comma'))}</small></span>${i === 0 && html`<span class="line-end paid">${t('ver.now')}</span>`}</button>
-        ${open === version.sha && html`<div class="ask"><p>${t('ver.sure', { when: at })}</p><button type="button" class="btn gold" disabled=${busy} onClick=${() => restore(version)}><${Icon} name=${busy ? 'loader-2' : 'restore'} />${t('ver.back')}</button></div>`}
+        ${open === version.sha && html`<div class="ask"><p>${t('ver.sure', { when: at })}</p><button type="button" class="btn primary" disabled=${busy} onClick=${() => restore(version)}><${Icon} name=${busy ? 'loader-2' : 'restore'} />${t('ver.back')}</button></div>`}
       </li>`;
     })}</ul>
   <//>`;
@@ -161,7 +161,7 @@ function Message() {
     close();
     toast(t('form.saved'));
   });
-  return html`<${Sheet} title=${t('set.message')} onClose=${close} foot=${html`<button type="button" class="btn gold grow" disabled=${busy} onClick=${save}><${Icon} name="check" />${t('save')}</button>`}>
+  return html`<${Sheet} title=${t('set.message')} onClose=${close} foot=${html`<button type="button" class="btn primary grow" disabled=${busy} onClick=${save}><${Icon} name="check" />${t('save')}</button>`}>
     <${Choice} name="message-lang" hideLabel label=${t('set.language')} value=${id} onChange=${setId} options=${languages.map((l) => [l.id, l.name])} />
     <${Field} label=${t('set.message')} hint=${t('msg.note')}><textarea rows="6" dir=${id === 'en' ? 'ltr' : 'rtl'} value=${drafts[id]} onInput=${(event) => setDrafts({ ...drafts, [id]: event.target.value })}></textarea><//>
     <button type="button" class="btn slim" onClick=${() => setDrafts({ ...drafts, [id]: showParts(defaultMessage(id), id) })}><${Icon} name="refresh" />${t('msg.reset')}</button>

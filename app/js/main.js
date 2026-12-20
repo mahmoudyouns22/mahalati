@@ -50,35 +50,35 @@ function ShopSheet({ row, sheet, arg }) {
   }
 }
 
-const TABS = [['home', '#/', 'home-2', 'tab.shops'], ['map', '#/map', 'map-2', 'tab.map'], ['late', '#/late', 'bell-ringing', 'tab.late'], ['settings', '#/settings', 'settings', 'tab.settings']];
+const TABS = [['home', '#/', 'building-store', 'tab.shops'], ['map', '#/map', 'map-2', 'tab.map'], ['late', '#/late', 'clock-exclamation', 'tab.late'], ['settings', '#/settings', 'settings', 'tab.settings']];
 
 const Tabs = ({ page, late }) => html`<nav class="tabs">
-  <a class="tabs-brand" href="#/" tabindex="-1" aria-hidden="true"><img src="icons/icon.svg" alt="" width="40" height="40" /><b>${t('app.name')}</b></a>
+  <a class="tabs-brand" href="#/" tabindex="-1" aria-hidden="true"><img src="icons/icon.svg" alt="" width="36" height="36" /><b>${t('app.name')}</b></a>
   ${TABS.map(([id, href, icon, label]) => html`<a key=${id} href=${href} aria-current=${page === id ? 'page' : undefined}>
     <span class="tab-icon"><${Icon} name=${icon} />${id === 'late' && late > 0 && html`<span class="badge">${late}</span>`}</span><span>${t(label)}</span></a>`)}
 </nav>`;
 
 function Broken() {
-  return html`<main class="gate"><div class="gate-body"><h1>${t('app.broken')}</h1><a class="btn gold" href="./">${t('app.reload')}</a></div></main>`;
+  return html`<main class="gate"><div class="gate-body"><h1>${t('app.broken')}</h1><a class="btn primary" href="./">${t('app.reload')}</a></div></main>`;
 }
 
 const settled = () => new Promise((done) => { setTimeout(done); });
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** Changes screens. Opening a shop makes its own front grow out of the street, and closing puts it back. */
+/** Changes screens. Opening a shop carries its picture from the list to the page, and closing puts it back. */
 function moveBetween(from, to, draw) {
   if (!document.startViewTransition || stillness.matches) { draw(); return; }
-  const frontOf = (id) => document.querySelector(`[data-shop="${id}"] .front`);
-  let front = from.page === 'home' && to.page === 'shop' && frontOf(to.id);
-  if (front) front.style.viewTransitionName = 'front';
+  const thumbOf = (id) => document.querySelector(`[data-shop="${id}"] .thumb`);
+  let thumb = from.page === 'home' && to.page === 'shop' && thumbOf(to.id);
+  if (thumb) thumb.style.viewTransitionName = 'shop';
   const move = document.startViewTransition(async () => {
     draw();
     await settled();
     if (from.page !== 'shop' || to.page !== 'home') return;
-    front = frontOf(from.id);
-    if (front) front.style.viewTransitionName = 'front';
+    thumb = thumbOf(from.id);
+    if (thumb) thumb.style.viewTransitionName = 'shop';
   });
-  move.finished.catch(() => {}).then(() => { if (front) front.style.viewTransitionName = ''; });
+  move.finished.catch(() => {}).then(() => { if (thumb) thumb.style.viewTransitionName = ''; });
 }
 
 function Root({ store, saver, demo }) {
