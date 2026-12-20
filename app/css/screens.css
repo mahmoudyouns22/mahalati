@@ -298,6 +298,8 @@ p.map-note { display: flex; gap: 10px; }
 .gate-body > .btn { margin-top: 4px; }
 .gate-body > .seller-number { color: var(--ink); }
 .big-choice { min-height: 56px; font-size: 1.1em; }
+.gate-langs { margin-top: 16px; }
+html:has(.gate) { scrollbar-gutter: auto; } /* the dark side reaches the edge of the window */
 .gate-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--card); background: var(--raised); color: var(--accent-ink); font-size: 1.2em; }
 .gate.pin-gate { grid-template-rows: none; align-content: center; justify-items: center; gap: 10px; padding: 24px; }
 .pin-gate h1 { font-size: 1.25em; }

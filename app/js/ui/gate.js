@@ -1,7 +1,7 @@
 // Everything that can stand in front of the app: the first visit, the code lock, and the yearly fee.
 
 import { html, useState, useEffect, useRef } from '../../vendor/preact.js';
-import { Icon, Sheet, Field, useApp, useBusy, toast, errorText } from './parts.js';
+import { Icon, Sheet, Field, Choice, useApp, useBusy, toast, errorText } from './parts.js';
 import { Connect } from './connect.js';
 import { defaultRepo } from '../config.js';
 import { readCode } from '../pairing.js';
@@ -26,6 +26,7 @@ export function ChooseLanguage() {
 
 /** The first screen on a new device. The app opens only once it is activated, which the seller's link does by itself. */
 export function Activate({ invite }) {
+  const { store } = useApp();
   const [open, setOpen] = useState(Boolean(invite));
   return html`<main id="main" class="gate">
     <${Brand} />
@@ -36,6 +37,7 @@ export function Activate({ invite }) {
         <button type="button" class="btn primary" onClick=${() => setOpen(true)}><${Icon} name="key" />${t('act.title')}</button>
         <a class="btn" href=${`./?demo=${lang()}`}><${Icon} name="building-store" />${t('act.demo')}</a>
         <p class="quiet">${t('act.help')}</p>`}
+      <${Choice} name="lang" class="gate-langs" hideLabel label=${t('set.language')} value=${lang()} onChange=${(id) => store.setMeta('lang', id)} options=${languages.map((l) => [l.id, l.name])} />
     </div></main>`;
 }
 
