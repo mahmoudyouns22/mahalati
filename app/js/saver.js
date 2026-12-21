@@ -20,9 +20,8 @@ export class Saver {
   get link() { return this.store.meta.get('github') ?? null; }
   get client() { return this.link && new GitHub(this.link); }
 
-  /** off, saving, offline, problem, waiting or saved. */
+  /** saving, offline, problem, waiting or saved. */
   get state() {
-    if (!this.link) return 'off';
     if (this.busy) return 'saving';
     if (this.error) return this.error.kind === 'offline' ? 'offline' : 'problem';
     if (this.store.pending) return navigator.onLine ? 'waiting' : 'offline';
@@ -67,9 +66,12 @@ export class Saver {
     return this.busy;
   }
 
+  /** One window at a time. The others pick up the result from the shared storage. */
+  #alone(work) { return navigator.locks ? navigator.locks.request('mahalati-save', work) : work(); }
+
   async #run() {
-    // One window at a time. The others pick up the result from the shared storage.
     const once = async () => {
+      if (!(await this.store.readMeta('github'))) return false; // another window has just taken the app off this device
       await syncOnce(this.store, this.client, {
         device: this.store.meta.get('device') ?? 'device',
         onProgress: (p) => { this.progress = p; this.#tell(); },
@@ -79,7 +81,7 @@ export class Saver {
       return true;
     };
     try {
-      return await (navigator.locks ? navigator.locks.request('mahalati-save', once) : once());
+      return await this.#alone(once);
     } catch (error) {
       if (!error.kind) console.error(error);
       this.error = error.kind ? error : Object.assign(error, { kind: 'other' });
@@ -95,5 +97,13 @@ export class Saver {
     await this.store.setMeta('github', { ...link, branch, repoId });
     this.error = null;
     return this.save();
+  }
+
+  /** Takes the app off this device: what is waiting is sent first, and nothing goes while anything still waits. */
+  async leave() {
+    if (!(await this.save())) return false;
+    const left = await this.#alone(() => this.store.leave());
+    this.#tell();
+    return left;
   }
 }

@@ -37,7 +37,7 @@ test('a reminder does not say "shop" twice when the name already begins with it'
   assert.match(reminderText(store(), row('أسواق الرحمن', 'ar')), /بإيجار محل أسواق الرحمن\./);
   assert.match(reminderText(store(), row('دوکانی گۆشە', 'ckb')), /کرێی دوکانی گۆشە\./);
   assert.match(reminderText(store({ ar: 'ادفع {amount} مال {shop}' }), row('محل الزاوية', 'ar')), /^ادفع 300,000 دينار مال محل الزاوية$/);
-  assert.equal(waShare('أ ب'), `https://wa.me/?text=${encodeURIComponent('أ ب')}`);
+  assert.equal(waShare('أ ب'), `whatsapp://send?text=${encodeURIComponent('أ ب')}`);
 });
 
 const SCRIPT = { ar: /^[ء-ي ]+$/, ckb: /^[ئابپتجچحخدرڕزژسشعغفڤقکگلڵمنهھەوۆیێێصضط ]+$/, en: /^[A-Za-zé ]+$/ };

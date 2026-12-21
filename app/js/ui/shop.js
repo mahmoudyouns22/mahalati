@@ -9,11 +9,11 @@ import { MiniMap } from './map.js';
 import { go, back, replace } from '../router.js';
 import { rentFor, dueDate, firstCurrency } from '../accounts.js';
 import { OTHER, convert } from '../rate.js';
-import { addMonths, monthOf, yearOf } from '../dates.js';
+import { addMonths, monthOf, monthNumber, yearOf } from '../dates.js';
 import { grouped } from '../format.js';
 import { directionsLink } from '../geo.js';
 import { waLink, reminderText } from '../whatsapp.js';
-import { t, amount, currencyName, shortMonth, monthLabel, dateLabel, dayLabel } from '../i18n.js';
+import { t, amount, currencyName, monthLabel, dateLabel, spanLabel } from '../i18n.js';
 
 /** Opens the chat with the right words already in it, and remembers when the reminder went out. */
 export function useReminder(row) {
@@ -62,7 +62,7 @@ function Months({ row, today }) {
       ${first === last && html`<b class="year">${year}</b>`}
     </header>
     <ul class="year-grid">${panes.map((m) => html`<li key=${m.month} class="pane" data-state=${m.state} aria-label=${`${monthLabel(m.month)} ${(words[m.state] ?? ((x) => t('st.left', { amount: grouped(x.left) })))(m)}`}>
-      <small>${shortMonth(m.month)}${m.state === 'paid' && html`<${Icon} name="check" />`}</small>
+      <small>${monthNumber(m.month)}${m.state === 'paid' && html`<${Icon} name="check" />`}</small>
       <b>${m.state !== 'none' && grouped(m.state === 'paid' || !m.left ? m.rent : m.left)}</b>
       ${m.state === 'part' && html`<i style=${{ '--done': `${Math.round((m.paid / m.rent) * 100)}%` }}></i>`}
     </li>`)}</ul>
@@ -78,7 +78,7 @@ function Payments({ row }) {
     ${!payments.length && html`<p class="quiet">${t('pay.none')}</p>`}
     <ul class="list">${shown.map((p) => html`<li key=${p.id}>
       <a class="line" href=${`#/shop/${shop.id}/pay/${p.id}`}>
-        <span class="line-text"><b>${p.opening ? t('pay.before') : dayLabel(p.date)}</b>${p.given && html`<small>${t('pay.given', { amount: amount(p.given.amount, p.given.currency), rate: grouped(p.given.per100) })}</small>`}${p.note && html`<small>${p.note}</small>`}</span>
+        <span class="line-text"><b>${p.opening ? t('pay.before') : dateLabel(p.date)}</b>${p.given && html`<small>${t('pay.given', { amount: amount(p.given.amount, p.given.currency), rate: grouped(p.given.per100) })}</small>`}${p.note && html`<small>${p.note}</small>`}</span>
         <span class="line-end money">${grouped(p.amount)} <small>${currencyName(p.currency ?? firstCurrency(tenancy))}</small></span>
       </a></li>`)}</ul>
     ${payments.length > shown.length && html`<button type="button" class="btn slim" onClick=${() => setAll(true)}>${t('shop.showAll')} (${payments.length})</button>`}
@@ -95,14 +95,12 @@ function Place({ row }) {
   </section>`;
 }
 
-const span = ({ firstMonth, endMonth }) => (endMonth && endMonth !== firstMonth ? `${monthLabel(firstMonth)} - ${monthLabel(endMonth)}` : monthLabel(firstMonth));
-
 function Past({ row }) {
   if (!row.past.length) return null;
   return html`<section class="block card past">
     <header class="block-head"><h2>${t('shop.past')}</h2></header>
     <ul class="list">${row.past.map(({ tenancy, book }) => html`<li key=${tenancy.id}><a class="line" href=${`#/shop/${row.shop.id}/past/${tenancy.id}`}>
-      <span class="line-text"><b>${tenancy.name}</b><small>${span(tenancy)}</small></span>
+      <span class="line-text"><b>${tenancy.name}</b><small>${spanLabel(tenancy)}</small></span>
       <span class=${`line-end ${book.owed ? 'late' : 'paid'}`}>${book.owed ? t('st.left', { amount: amount(book.owed, tenancy.currency) }) : t('shop.clear')}</span>
     </a></li>`)}</ul>
   </section>`;
@@ -120,7 +118,7 @@ export function PastTenant({ row, vacant }) {
     close();
   });
   return html`<${Sheet} title=${tenancy.name} onClose=${close}>
-    <p class="quiet">${shop.name} (${span(tenancy)})</p>
+    <p class="quiet">${shop.name} (${spanLabel(tenancy)})</p>
     <p class=${`owes ${book.owed ? 'late' : 'paid'}`}>${book.owed ? html`<span>${t('shop.owes')}</span><b>${grouped(book.owed)}</b> ${currencyName(tenancy.currency)}` : html`<b class="words">${t('shop.clear')}</b>`}</p>
     <div class="actions">
       ${book.owed > 0 && html`<a class="btn primary" href=${`#/shop/${shop.id}/settle/${tenancy.id}`}><${Icon} name="coins" />${t('act.pay')}</a>`}

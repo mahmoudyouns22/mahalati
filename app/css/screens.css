@@ -275,6 +275,7 @@ p.map-note { display: flex; gap: 10px; }
 .connect { display: grid; gap: 16px; text-align: start; }
 .other-way { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); }
 .joining { display: flex; align-items: center; gap: 10px; }
+.joining.nothing { justify-content: center; }
 .joining .icon { color: var(--accent-ink); animation: spin 1s linear infinite; }
 .qr { width: min(300px, 100%); margin: 0 auto; border-radius: var(--round); overflow: hidden; background: #fff; }
 .qr svg { width: 100%; height: auto; }
@@ -296,7 +297,6 @@ p.map-note { display: flex; gap: 10px; }
 .gate-body h1 { font-size: 1.5em; }
 .gate-body > p { color: var(--soft); }
 .gate-body > .btn { margin-top: 4px; }
-.gate-body > .seller-number { color: var(--ink); }
 .big-choice { min-height: 56px; font-size: 1.1em; }
 .gate-langs { margin-top: 16px; }
 html:has(.gate) { scrollbar-gutter: auto; } /* the dark side reaches the edge of the window */
@@ -310,7 +310,8 @@ html:has(.gate) { scrollbar-gutter: auto; } /* the dark side reaches the edge of
 .dots { display: flex; justify-content: center; gap: 16px; }
 .dots span { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--edge); }
 .dots .on { background: var(--accent-ink); border-color: var(--accent-ink); }
-.seller-number { font-size: 1.75em; font-weight: 600; line-height: 1.4; }
+.seller { display: grid; gap: 8px; }
+.seller-number { font-size: 1.75em; font-weight: 600; line-height: 1.4; color: var(--ink); }
 [dir=rtl] .seller-number { text-align: right; }
 
 /* Laptop */

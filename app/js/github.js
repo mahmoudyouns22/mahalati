@@ -28,6 +28,8 @@ export function toBase64(bytes) {
   return btoa(text);
 }
 
+export const PER_PAGE = 40;
+
 const README = `# بيانات تطبيق محلاتي
 
 هذا المخزن ينكتب من التطبيق وحده. لا تمسحه، ولا تخليه عام، ولا تعدل ملفاته بيدك.
@@ -117,8 +119,9 @@ export class GitHub {
     }
   }
 
-  async history(count = 40) {
-    const commits = await this.call('GET', `/commits?sha=${this.branch}&path=data&per_page=${count}`);
+  /** The saves, newest first, PER_PAGE at a time. */
+  async history(page = 1) {
+    const commits = await this.call('GET', `/commits?sha=${this.branch}&path=data&per_page=${PER_PAGE}&page=${page}`);
     return commits.map(({ sha, commit }) => ({ sha, date: commit.committer.date, message: commit.message }));
   }
 }

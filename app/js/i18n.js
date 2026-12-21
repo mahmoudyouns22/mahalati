@@ -3,7 +3,7 @@
 import ar from './lang/ar.js';
 import ckb from './lang/ckb.js';
 import en from './lang/en.js';
-import { isoDate, monthOf, dayOf, yearOf, daysBetween } from './dates.js';
+import { isoDate, monthOf, monthNumber, dayOf, yearOf, addMonths } from './dates.js';
 import { grouped } from './format.js';
 
 const WORDS = { ar, ckb, en };
@@ -35,16 +35,15 @@ export const partNames = (id) => WORDS[id].parts;
 export const amount = (n, currency, id = current) => `${grouped(n)} ${WORDS[id].currency[currency]}`;
 export const currencyName = (currency) => WORDS[current].currency[currency];
 
-const nameOf = (month, id) => WORDS[id].months[Number(month.slice(5, 7)) - 1];
-export const shortMonth = (month) => WORDS[current].monthsShort[Number(month.slice(5, 7)) - 1];
+/** Dates are numbers, the day first. The year is always there: it shows which end is the day, whichever way the line runs. */
+export const dateLabel = (date) => `${dayOf(date)}/${monthNumber(date)}/${yearOf(date)}`;
+export const monthDigits = (month) => `${monthNumber(month)}/${yearOf(month)}`;
 
-/** The year is written only when it is not this year. */
-export function monthLabel(month, id = current) {
-  const year = yearOf(month);
-  return year === new Date().getFullYear() ? nameOf(month, id) : `${nameOf(month, id)} ${year}`;
-}
+/** A month in a sentence, "شهر 12". The year joins it when that is not this year, or when `full` asks for it. */
+export const monthLabel = (month, id = current, full = yearOf(month) !== yearOf(isoDate())) => WORDS[id].month(full ? monthDigits(month) : monthNumber(month), monthDigits(month));
 
-export const dateLabel = (date) => `${dayOf(date)} ${monthLabel(monthOf(date))}`;
+/** The first and last month of a tenant who left. In words, because a dash between two numbers reads backwards in a right-to-left line. */
+export const spanLabel = ({ firstMonth, endMonth }) => (endMonth && endMonth !== firstMonth ? t('arc.span', { from: monthDigits(firstMonth), to: monthDigits(endMonth) }) : monthDigits(firstMonth));
 
 /** A device nobody has named is called "phone" or "laptop" in the language it was set up in. It is shown in this one. */
 export function deviceLabel(name) {
@@ -52,30 +51,22 @@ export function deviceLabel(name) {
   return key ? t(key) : name;
 }
 
-/** "today", "yesterday" or the date itself. */
-export function dayLabel(date) {
-  const ago = daysBetween(date, isoDate());
-  if (ago === 0) return t('when.todayDay');
-  if (ago === 1) return t('when.yesterdayDay');
-  return dateLabel(date);
-}
-
-/** How long ago a moment was. */
+/** A moment that has passed: today by its time, any other day by its date and time. */
 export function when(ms) {
   if (Date.now() - ms < 60000) return t('when.now');
   const then = new Date(ms);
-  const date = isoDate(then);
-  const ago = daysBetween(date, isoDate());
   const time = `${String(then.getHours()).padStart(2, '0')}:${String(then.getMinutes()).padStart(2, '0')}`;
-  if (ago <= 0) return t('when.today', { time });
-  if (ago === 1) return t('when.yesterday', { time });
-  if (ago < 7) return t('when.ago', { days: count(ago, 'day') });
-  return dateLabel(date);
+  return isoDate(then) === isoDate() ? t('when.today', { time }) : `${dateLabel(isoDate(then))} ${time}`;
 }
 
 /** What the rent in a reminder is for: the unpaid months, and any debt from before. */
 export function periodText(book, id = current) {
-  const names = book.asked.map((m) => monthLabel(m.month, id));
+  // One month from another year puts the year on all of them, so 12/2026 never stands beside a bare 1.
+  const full = book.asked.some((m) => yearOf(m.month) !== yearOf(isoDate()));
+  const names = book.asked.map((m) => monthLabel(m.month, id, full));
   const period = names.length ? WORDS[id].period(names, names[0], names[names.length - 1]) : '';
   return book.oldDebtLeft ? WORDS[id].oldDebt(period) : period;
 }
+
+/** Two months up to this one, for the screen where the reminder is edited. */
+export const samplePeriod = (id) => periodText({ asked: [-1, 0].map((n) => ({ month: addMonths(monthOf(isoDate()), n) })) }, id);

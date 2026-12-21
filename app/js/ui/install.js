@@ -18,7 +18,7 @@ const installed = () => matchMedia('(display-mode: standalone)').matches || navi
 const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 export function InstallCard({ canHide }) {
-  const { store, saver, demo } = useApp();
+  const { store, demo } = useApp();
   const [, redraw] = useState(0);
   useEffect(() => {
     const fn = () => redraw((n) => n + 1);
@@ -27,8 +27,8 @@ export function InstallCard({ canHide }) {
   }, []);
   if (demo || installed() || !(offer || iphone()) || (canHide && store.meta.get('installLater'))) return null;
   // On an iPhone the app on the home screen starts empty, apart from everything done in the browser.
-  const needsCode = iphone() && saver.link;
-  return html`<section class="install"><${Icon} name="download" /><div><b>${t('ins.title')}</b><p>${iphone() ? t('ins.ios') : t('ins.body')}</p>${needsCode && html`<p>${t('ins.iosCode')}</p>`}</div>
+  const needsCode = iphone();
+  return html`<section class="install"><${Icon} name="download" /><div><b>${t('ins.title')}</b><p>${needsCode ? t('ins.ios') : t('ins.body')}</p>${needsCode && html`<p>${t('ins.iosCode')}</p>`}</div>
     <div class="install-go">${needsCode && html`<${CopyInvite} class="slim" />`}${offer && html`<button type="button" class="btn primary slim" onClick=${() => offer.prompt()}>${t('ins.go')}</button>`}
       ${canHide && html`<button type="button" class="btn slim" onClick=${() => store.setMeta('installLater', true)}>${t('ins.later')}</button>`}</div></section>`;
 }

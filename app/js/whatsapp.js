@@ -1,7 +1,7 @@
 // Opens WhatsApp with the message already written. The person presses send.
 
 import { waNumber } from './format.js';
-import { amount, periodText, defaultMessage, partNames, t, lang } from './i18n.js';
+import { amount, periodText, samplePeriod, defaultMessage, partNames, t, lang } from './i18n.js';
 
 /** An iPhone app opened from the home screen can only reach WhatsApp through its own address. */
 const onIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -14,8 +14,8 @@ export function waLink(phone, text = '') {
   return `https://wa.me/${number}${query && `?text=${query}`}`;
 }
 
-/** The message is written, and WhatsApp asks who it is for. */
-export const waShare = (text) => `${onIphone() ? 'whatsapp://send' : 'https://wa.me/'}?text=${encodeURIComponent(text)}`;
+/** For an activation link. It goes straight to the WhatsApp app, never through a web address, and WhatsApp asks who it is for. */
+export const waShare = (text) => `whatsapp://send?text=${encodeURIComponent(text)}`;
 
 export const templateFor = (store, id) => store.get('setting', 'messages')?.[id] || defaultMessage(id);
 
@@ -42,6 +42,6 @@ export function readParts(text, id) {
 
 /** What an example tenant would receive, for the screen where the message is edited. */
 export function previewText(template, id) {
-  const parts = { name: t('msg.sampleName', null, id), shop: t('msg.sampleShop', null, id), amount: amount(500000, 'IQD', id), period: t('msg.samplePeriod', null, id) };
+  const parts = { name: t('msg.sampleName', null, id), shop: t('msg.sampleShop', null, id), amount: amount(500000, 'IQD', id), period: samplePeriod(id) };
   return template.replace(/\{(\w+)\}/g, (all, key) => parts[key] ?? all);
 }

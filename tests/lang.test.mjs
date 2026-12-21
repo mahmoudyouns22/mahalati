@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import ar from '../app/js/lang/ar.js';
 import ckb from '../app/js/lang/ckb.js';
 import en from '../app/js/lang/en.js';
+import { dateLabel, monthLabel, spanLabel, periodText, when } from '../app/js/i18n.js';
+import { isoDate } from '../app/js/dates.js';
 
 const all = { ar, ckb, en };
 const keys = (o) => Object.keys(o).filter((k) => typeof o[k] === 'string').sort();
@@ -24,7 +26,7 @@ test('no long dashes, and no Arabic-Indic digits, in anything people read', () =
 
 test('Kurdish uses Kurdish letters, not their Arabic look-alikes', () => {
   for (const key of keys(ckb)) assert.doesNotMatch(ckb[key], /[يىكة]/, key);
-  assert.doesNotMatch([...ckb.months, ...ckb.monthsShort].join(), /[يىكة]/);
+  assert.doesNotMatch(ckb.month(1), /[يىكة]/);
 });
 
 test('each language keeps to its own letters, and none says whose service holds the data', () => {
@@ -39,11 +41,25 @@ test('each language keeps to its own letters, and none says whose service holds 
   }
 });
 
-test('months and counts', () => {
-  for (const words of Object.values(all)) {
-    assert.equal(words.months.length, 12);
-    assert.equal(words.monthsShort.length, 12);
-  }
+test('dates and months are numbers, never names', () => {
+  const year = new Date().getFullYear();
+  const owed = (id, ...months) => periodText({ asked: months.map((month) => ({ month })) }, id);
+  assert.equal(dateLabel('2026-12-05'), '5/12/2026');
+  assert.deepEqual(['ar', 'ckb', 'en'].map((id) => monthLabel(`${year}-03`, id)), ['شهر 3', 'مانگی 3', `3/${year}`]);
+  assert.equal(monthLabel(`${year + 1}-01`, 'ar'), `شهر 1/${year + 1}`);
+  assert.deepEqual([{ firstMonth: '2025-11', endMonth: '2026-02' }, { firstMonth: '2025-11', endMonth: '2025-11' }].map(spanLabel), ['من 11/2025 لحد 2/2026', '11/2025']);
+  assert.equal(owed('ar', `${year}-04`), 'شهر 4');
+  assert.equal(owed('ar', `${year}-04`, `${year}-05`), 'شهر 4 وشهر 5');
+  assert.equal(owed('ar', `${year - 1}-12`, `${year}-01`), `شهر 12/${year - 1} وشهر 1/${year}`);
+  assert.equal(owed('ckb', `${year}-01`, `${year}-02`, `${year}-03`), '3 مانگ، لە مانگی 1 تا مانگی 3');
+  assert.equal(owed('en', `${year}-01`, `${year}-02`, `${year}-03`), `3 months, 1/${year} to 3/${year}`);
+  const past = new Date(Date.now() - 3 * 86400000);
+  assert.ok(when(past.getTime()).startsWith(`${dateLabel(isoDate(past))} `));
+  const names = /كانون|شباط|آذار|نيسان|أيار|حزيران|تموز|أيلول|تشرين|شوبات|ئازار|نیسان|ئایار|حوزەیران|تەممووز|ئەیلوول|January|February|March|April|June|July|August|September|October|November|December/;
+  for (const words of Object.values(all)) for (const key of keys(words)) assert.doesNotMatch(words[key], names, key);
+});
+
+test('counts', () => {
   assert.deepEqual([1, 2, 3, 10, 11, 103].map((n) => ar.count(n, 'month')), ['شهر', 'شهرين', '3 أشهر', '10 أشهر', '11 شهر', '103 أشهر']);
   assert.equal(en.count(1, 'month'), '1 month');
   assert.equal(ckb.count(2, 'month'), '2 مانگ');

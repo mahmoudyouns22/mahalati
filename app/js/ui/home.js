@@ -66,7 +66,7 @@ function Row({ row, today, view }) {
 }
 
 export function Home({ fee }) {
-  const { model, today, view } = useApp();
+  const { model, today, view, store, saver } = useApp();
   const [text, setText] = useState('');
   const [filter, setFilter] = useState('all');
   const { rows, vacant } = model;
@@ -100,6 +100,7 @@ export function Home({ fee }) {
         <ul>${found.map((row) => html`<${Row} key=${row.shop.id} row=${row} today=${today} view=${view} />`)}</ul>
       </div>`
       : html`<p class="nothing">${filter === 'late' && !text ? t('late.none') : t('home.none')}</p>`}`
+    : saver.busy && !store.meta.get('savedAt') ? html`<p class="joining nothing" role="status"><${Icon} name="loader-2" />${t('home.loading')}</p>`
     : html`<section class="first">
         <span class="thumb"><${Icon} name="building-store" /></span>
         <h2>${t('wel.title')}</h2><p>${t('wel.body')}</p>

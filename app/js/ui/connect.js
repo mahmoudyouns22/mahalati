@@ -4,11 +4,18 @@ import { html, useState, useEffect } from '../../vendor/preact.js';
 import { Icon, Field, Sheet, useApp, useBusy, toast, errorText } from './parts.js';
 import { defaultRepo } from '../config.js';
 import { readCode, readQrPhoto, inviteLink, samePlace, qrSvg } from '../pairing.js';
+import { Seller } from './seller.js';
 import { waShare } from '../whatsapp.js';
 import { back } from '../router.js';
 import { t } from '../i18n.js';
 
 const onPhone = () => matchMedia('(pointer: coarse)').matches;
+
+/** Why a code did not work. Without internet nothing can be said about it yet. */
+export function codeProblem(problem) {
+  if (!problem.kind) console.error(problem);
+  return problem.kind === 'offline' ? t('con.offline') : errorText(problem);
+}
 
 export function Connect({ invite, onDone }) {
   const { saver, store } = useApp();
@@ -26,10 +33,7 @@ export function Connect({ invite, onDone }) {
       navigator.storage?.persist?.();
       toast(t('con.done'));
       onDone?.();
-    } catch (problem) {
-      if (!problem.kind) console.error(problem);
-      fail(problem.kind === 'offline' ? t('con.offline') : errorText(problem));
-    }
+    } catch (problem) { fail(codeProblem(problem)); }
   });
   /** A code for another place would send this device's records there, so that is asked about first. */
   const use = (text) => {
@@ -51,7 +55,7 @@ export function Connect({ invite, onDone }) {
 
   if (alone) return html`<p class="joining" role="status"><${Icon} name="loader-2" />${t('con.checking')}</p>`;
   return html`<div class="connect">
-    <${Field} label=${t('con.code')} hint=${t('con.codeHint')} error=${error}><input type="password" dir="ltr" autocomplete="off" value=${code} onInput=${(event) => setCode(event.target.value)} onKeyDown=${(event) => { if (event.key === 'Enter') use(code); }} /><//>
+    <${Field} label=${t('con.code')} error=${error}><input type="password" dir="ltr" autocomplete="off" value=${code} onInput=${(event) => setCode(event.target.value)} onKeyDown=${(event) => { if (event.key === 'Enter') use(code); }} /><//>
     ${moveTo ? html`<div class="ask"><p class="field-error"><${Icon} name="alert-triangle" />${t('con.move')}</p>
         <button type="button" class="btn" onClick=${() => connect(moveTo)} disabled=${busy}>${t('con.moveGo')}</button></div>`
       : html`<button type="button" class="btn primary" onClick=${() => use(code)} disabled=${busy} aria-busy=${busy}><${Icon} name=${busy ? 'loader-2' : 'key'} />${busy ? t('con.checking') : t('con.go')}</button>`}
@@ -60,10 +64,17 @@ export function Connect({ invite, onDone }) {
   </div>`;
 }
 
-export const ConnectSheet = () => html`<${Sheet} title=${t('con.title')} onClose=${() => back('/settings')}>
-  <p class="quiet">${t('con.intro')}</p>
-  <${Connect} onDone=${() => back('/settings')} />
-<//>`;
+/** Saving stopped for a reason only the seller can put right: the key, or the place it opens. */
+const NEEDS_SELLER = ['auth', 'forbidden', 'missing', 'public', 'damaged'];
+
+export function ConnectSheet() {
+  const { error } = useApp().saver;
+  return html`<${Sheet} title=${t('con.title')} onClose=${() => back('/settings')}>
+    <p class="quiet">${t('con.intro')}</p>
+    ${NEEDS_SELLER.includes(error?.kind) && html`<p class="field-error"><${Icon} name="alert-triangle" />${errorText(error)}</p><${Seller} />`}
+    <${Connect} onDone=${() => back('/settings')} />
+  <//>`;
+}
 
 /** Puts the activation link on the clipboard, or shows it ready to copy where the browser does not allow that. */
 export function CopyInvite({ class: extra = '' }) {
@@ -78,13 +89,12 @@ export function CopyInvite({ class: extra = '' }) {
 export function PairSheet() {
   const { saver } = useApp();
   const [svg, setSvg] = useState(null);
-  if (!saver.link) return null;
   const link = inviteLink(saver.link);
   return html`<${Sheet} title=${t('set.pair')} onClose=${() => back('/settings')}>
     <p>${t('pair.steps')}</p>
     <p class="field-error"><${Icon} name="alert-triangle" />${t('pair.warn')}</p>
     ${svg ? html`<div class="qr" dangerouslySetInnerHTML=${{ __html: svg }}></div>
-        <a class="btn wa" href=${waShare(t('pair.message', { link }))} target="_blank" rel="noopener"><${Icon} name="brand-whatsapp" />${t('pair.send')}</a>
+        <a class="btn wa touch-only" href=${waShare(t('pair.message', { link }))}><${Icon} name="brand-whatsapp" />${t('pair.send')}</a>
         <${CopyInvite} />`
       : html`<button type="button" class="btn primary" onClick=${() => qrSvg(link).then(setSvg)}><${Icon} name="qrcode" />${t('pair.show')}</button>`}
   <//>`;

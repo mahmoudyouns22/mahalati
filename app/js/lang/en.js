@@ -5,12 +5,11 @@ const FORMS = {
 };
 
 export default {
-  months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-  monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  month: (n, withYear) => withYear, // "12" alone would not read as a month here
   currency: { IQD: 'IQD', USD: 'USD' },
   count: (n, unit) => `${n} ${FORMS[unit]}${n === 1 ? '' : 's'}`,
   period(names, first, last) {
-    if (names.length === 1) return names[0];
+    if (names.length === 1) return first;
     if (names.length === 2) return `${first} and ${last}`;
     return `${names.length} months, ${first} to ${last}`;
   },
@@ -30,17 +29,12 @@ export default {
   'optional': 'optional',
   'when.now': 'just now',
   'when.today': 'today {time}',
-  'when.yesterday': 'yesterday {time}',
-  'when.todayDay': 'today',
-  'when.yesterdayDay': 'yesterday',
-  'when.ago': '{days} ago',
 
   'tab.shops': 'Shops',
   'tab.map': 'Map',
   'tab.late': 'Late',
   'tab.settings': 'Settings',
 
-  'save.off': 'Turn on saving',
   'save.saved': 'Saved',
   'save.waiting': 'Save {n}',
   'save.saving': 'Saving…',
@@ -61,7 +55,7 @@ export default {
   'err.other': 'Something unexpected went wrong. Your changes are safe on this device.',
   'err.device': 'This device could not save. Check that it has free space and try again.',
 
-  'home.rent': '{month} rent',
+  'home.rent': 'Rent for {month}',
   'home.received': 'received of {amount}',
   'home.left': '{amount} left',
   'home.allIn': 'All rent received',
@@ -71,6 +65,7 @@ export default {
   'home.none': 'Nothing found',
   'home.new': 'New shop',
   'home.year': 'Last 12 months',
+  'home.loading': 'Getting your data…',
   'filter.all': 'All',
   'filter.late': 'Late',
   'filter.vacant': 'Vacant',
@@ -225,7 +220,6 @@ export default {
   'set.night': 'Night',
   'set.saving': 'Saving',
   'set.linked': 'Last saved {when}',
-  'set.unlinked': 'Your data is only on this device. Turn on saving so losing the device does not lose the data.',
   'set.autosave': 'Save automatically',
   'set.autosaveNote': 'A few seconds after each change, when online',
   'set.device': 'Name of this device',
@@ -245,7 +239,6 @@ export default {
   'con.title': 'Online saving',
   'con.intro': 'Every change is saved online and appears on all your devices. If you are given a new code, paste it here.',
   'con.code': 'Activation link or code',
-  'con.codeHint': 'Paste what the app’s seller sent you.',
   'con.bad': 'This is not an activation link, or part of it is missing. Copy all of it and paste it again.',
   'con.offline': 'Activation needs internet. Connect and try again.',
   'con.move': 'This code belongs to different saved data. If you continue, the data on this device will be sent there and mixed with it.',
@@ -268,15 +261,31 @@ export default {
 
   'ver.note': 'Every save is kept as a version. If you go back to an old one, the current state is kept too and you can return to it.',
   'ver.back': 'Go back to this version',
-  'ver.sure': 'Put all data back the way it was {when}?',
+  'ver.sure': 'Go back to all the data from {when}?',
   'ver.done': 'Data restored',
   'ver.now': 'Current',
-  'ver.needLink': 'Turn on saving first to have versions.',
+  'ver.older': 'Show earlier ones',
 
   'bin.empty': 'Nothing has been deleted',
   'bin.restore': 'Restore',
   'bin.restored': 'Restored',
+  'bin.clear': 'Empty deleted items',
+  'bin.clearNote': 'After that they cannot be restored from here. They stay only in the older versions.',
+  'bin.clearGo': 'Empty it',
+  'bin.cleared': 'Deleted items emptied',
   'arc.empty': 'No tenant has moved out yet',
+  'arc.span': '{from} to {to}',
+
+  'off.title': 'Deactivate this device',
+  'off.note': 'The data is removed from this device only. It stays saved online and on your other devices.',
+  'off.again': 'To use the app here again you will need the activation link.',
+  'off.go': 'Deactivate',
+  'off.done': 'This device is deactivated',
+  'off.waiting': 'Some changes are not saved online yet. Try again.',
+
+  'help.title': 'Need help?',
+  'help.body': 'Contact the app’s seller on this number.',
+  'help.message': 'Hello, I have a question about the Mahalati app.',
 
   'pin.new': 'Choose a 4-digit code',
   'pin.again': 'Enter it again',
@@ -289,7 +298,6 @@ export default {
   'pin.open': 'Open',
   'pin.on': 'Locks when you leave it for more than two minutes',
   'pin.off': 'Anyone holding this device can see the accounts',
-  'pin.needLink': 'Turn on saving first, so you can still open the app if you forget the code.',
   'pin.removed': 'Code removed',
   'pin.saved': 'Code saved',
 
@@ -322,8 +330,7 @@ export default {
   'upd.go': 'Update',
 
   'act.title': 'Activate this device',
-  'act.demo': 'Try it with sample data',
-  'act.help': 'The app’s seller gives you the activation link.',
+  'act.help': 'The app has to be activated the first time. Open the activation link the seller sent you, or paste it here.',
   'demo.bar': 'This is sample data. Nothing is saved.',
   'demo.exit': 'Exit',
 
@@ -333,7 +340,6 @@ export default {
   'shop.empty': 'This shop is vacant',
   'msg.sampleName': 'Sara',
   'msg.sampleShop': 'Noor Market',
-  'msg.samplePeriod': 'two months',
   'app.broken': 'Something went wrong on this screen. Your data is safe.',
   'app.reload': 'Open again',
 

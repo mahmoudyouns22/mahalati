@@ -57,7 +57,7 @@ export class Store {
 
   all(type, { deleted = false } = {}) {
     const out = [];
-    for (const row of this.rows.values()) if (row.type === type && Boolean(row.rec.deletedAt) === deleted) out.push(row.rec);
+    for (const row of this.rows.values()) if (row.type === type && !row.rec.purged && Boolean(row.rec.deletedAt) === deleted) out.push(row.rec);
     return out;
   }
 
@@ -90,6 +90,26 @@ export class Store {
 
   remove(type, id) { return this.save([{ type, id, patch: { deletedAt: Date.now() } }]); }
   restore(type, id) { return this.save([{ type, id, patch: { deletedAt: null } }]); }
+
+  /**
+   * Empties the bin. Each record keeps only its name, so the other devices learn it is gone, and what
+   * belonged to a deleted shop goes with it. Older saves on GitHub still have everything.
+   */
+  async emptyBin() {
+    const now = Date.now();
+    const gone = new Set();
+    await this.#write(['rows', 'thumbs', 'fulls'], async (use, out) => {
+      const rows = (await use('rows').all()).filter((r) => !r.rec.purged);
+      for (const { rec } of rows) if (rec.deletedAt) gone.add(rec.id);
+      for (const parent of ['shopId', 'tenancyId']) for (const { rec } of rows) if (gone.has(rec[parent])) gone.add(rec.id);
+      for (const row of rows) {
+        if (!gone.has(row.rec.id)) continue;
+        out.rows.push(edited(row, row.type, { id: row.rec.id, deletedAt: row.rec.deletedAt ?? now, purged: true }, now));
+        if (row.type === 'photo') for (const name of ['thumbs', 'fulls']) use(name).delete(row.rec.id);
+      }
+    }, 'edit');
+    for (const id of gone) this.thumbs.delete(id);
+  }
 
   /** Puts every record back the way it was in an older save. Newer records move to the bin. */
   async rewind(old) {
@@ -219,6 +239,20 @@ export class Store {
       for (const t of await use('thumbs').all()) out.thumbs.push({ ...t, thumbSent: false, full: t.full === 'remote' ? 'remote' : 'waiting' });
       out.meta.push({ key: 'remote', value: null }, { key: 'subscription', value: null });
     }, 'sync');
+  }
+
+  /** Takes everything off this device, unless something on it is not on GitHub yet. Says whether it did. */
+  async leave() {
+    const left = await this.db.tx(['rows', 'thumbs', 'fulls', 'meta'], 'readwrite', async (use) => {
+      const [rows, thumbs, meta] = await Promise.all(['rows', 'thumbs', 'meta'].map((name) => use(name).all()));
+      const photos = new Set(rows.filter((r) => r.type === 'photo' && !r.rec.deletedAt).map((r) => r.rec.id));
+      if (rows.some((r) => r.dirty) || thumbs.some((t) => !t.thumbSent || (t.full === 'waiting' && photos.has(t.id)))) return false;
+      for (const name of ['rows', 'thumbs', 'fulls', 'meta']) use(name).clear();
+      for (const m of meta) if (m.key === 'lang' || m.key === 'theme') use('meta').put(m);
+      return true;
+    });
+    if (left) { await this.reload(); this.onWrite?.(); }
+    return left;
   }
 
   /** Empties the records on this device. Only the sample data uses it. */

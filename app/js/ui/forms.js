@@ -10,7 +10,7 @@ import { newId } from '../records.js';
 import { addMonths, monthOf, dayOf, isDate, dateInMonth } from '../dates.js';
 import { waNumber, latinDigits } from '../format.js';
 import { go, back, replace } from '../router.js';
-import { t, amount as money, monthLabel, languages, lang } from '../i18n.js';
+import { t, amount as money, monthLabel, monthDigits, languages, lang } from '../i18n.js';
 
 const text = (set) => (event) => set(event.target.value);
 
@@ -223,7 +223,7 @@ export function NewTenant({ row }) {
 const MonthSelect = ({ from, to, value, onChange }) => {
   const months = [];
   for (let m = from; m <= to; m = addMonths(m, 1)) months.push(m);
-  return html`<select value=${value} onChange=${(event) => onChange(event.target.value)}>${months.map((m) => html`<option value=${m} selected=${m === value}>${monthLabel(m)}</option>`)}</select>`;
+  return html`<select value=${value} onChange=${(event) => onChange(event.target.value)}>${months.map((m) => html`<option value=${m} selected=${m === value}>${monthDigits(m)}</option>`)}</select>`;
 };
 
 export function ChangePrice({ row }) {

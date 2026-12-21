@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../app/js/store.js';
-import { GitHub } from '../app/js/github.js';
+import { GitHub, PER_PAGE } from '../app/js/github.js';
 import { syncOnce, readVersion, loadFullPhoto } from '../app/js/sync.js';
 import { serialize, parse, merge3, blobSha, stable } from '../app/js/records.js';
 import { MockGitHub } from '../tools/mock-github.mjs';
@@ -262,6 +262,68 @@ test('going back to an older save restores it, and that is itself undoable', asy
   await phone.store.rewind(await readVersion(phone.gh, history[0].sha));
   assert.equal(phone.store.get('shop', 's1').price, 999);
   assert.deepEqual(names(phone.store), ['s1', 's2']);
+});
+
+test('older saves come a page at a time', async () => {
+  const { device } = world();
+  const phone = await device('phone');
+  for (let i = 0; i < PER_PAGE + 3; i++) {
+    await phone.store.save([shop('s1', { price: i })]);
+    await phone.sync();
+  }
+  const pages = [await phone.gh.history(), await phone.gh.history(2), await phone.gh.history(3)];
+  assert.deepEqual(pages.map((p) => p.length), [PER_PAGE, 3, 0]);
+  assert.equal(new Set(pages.flat().map((v) => v.sha)).size, PER_PAGE + 3);
+});
+
+/** A shop with a tenant, a payment and a photo. */
+const whole = [[shop('s1'), { type: 'tenancy', id: 't', patch: { shopId: 's1', name: 'X' } }, payment('p1', 5), { type: 'photo', id: 'f1', patch: { shopId: 's1' } }],
+  [{ id: 'f1', data: jpeg('big'), thumb: 'small' }]];
+
+test('emptying the bin clears it on every device, and an older save still brings it all back', async () => {
+  const { device } = world();
+  const phone = await device('phone'), laptop = await device('laptop');
+  await phone.store.save(...whole);
+  await phone.store.save([shop('s2')]);
+  await phone.sync();
+  await laptop.sync();
+  await phone.store.remove('shop', 's1');
+  await phone.store.emptyBin();
+  await phone.sync();
+  await laptop.sync();
+  for (const { store } of [phone, laptop]) {
+    assert.deepEqual(names(store), ['s2']);
+    for (const type of ['shop', 'tenancy', 'payment', 'photo']) assert.deepEqual(store.all(type, { deleted: true }), [], type);
+    assert.equal(store.get('tenancy', 't').name, undefined);
+  }
+  assert.equal(await phone.store.fullPhoto('f1'), null);
+  const [, before] = await phone.gh.history();
+  await phone.store.rewind(await readVersion(phone.gh, before.sha));
+  await phone.sync();
+  assert.deepEqual(names(phone.store), ['s1', 's2']);
+  assert.equal(phone.store.all('payment')[0].amount, 5);
+  assert.equal(phone.store.thumbs.get('f1').thumb, 'small');
+  assert.equal(new TextDecoder().decode(await loadFullPhoto(phone.store, phone.gh, 'f1')), 'big');
+});
+
+test('a device is emptied only once everything on it has been sent', async () => {
+  const { device } = world();
+  const phone = await device('phone'), laptop = await device('laptop');
+  await phone.store.setMeta('lang', 'ckb');
+  await phone.store.setMeta('pin', 'x');
+  await phone.store.save(...whole);
+  assert.equal(await phone.store.leave(), false);
+  await phone.sync();
+  await phone.store.save([shop('s2')]);
+  assert.equal(await phone.store.leave(), false);
+  assert.deepEqual(names(phone.store), ['s1', 's2']);
+  await phone.sync();
+  assert.equal(await phone.store.leave(), true);
+  assert.deepEqual(names(phone.store), []);
+  assert.equal(await phone.store.fullPhoto('f1'), null);
+  assert.deepEqual([...phone.store.meta], [['lang', 'ckb']]);
+  await laptop.sync();
+  assert.deepEqual(names(laptop.store), ['s1', 's2']);
 });
 
 test('the subscription arrives with a save, and saving records never touches it', async () => {

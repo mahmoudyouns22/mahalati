@@ -125,13 +125,14 @@ export class MockGitHub {
       }
       if (path === '/commits') {
         const out = [];
-        for (let sha = repo.head; sha && out.length < Number(searchParams.get('per_page') ?? 30); [sha] = this.objects.get(sha).value.parents) {
+        const size = Number(searchParams.get('per_page') ?? 30), end = size * Number(searchParams.get('page') ?? 1);
+        for (let sha = repo.head; sha && out.length < end; [sha] = this.objects.get(sha).value.parents) {
           const c = this.objects.get(sha).value;
           const before = c.parents[0] && this.objects.get(c.parents[0]).value.tree;
           const folder = (t) => t && this.objects.get(t).value.find((e) => e.path === searchParams.get('path'))?.sha;
           if (!searchParams.get('path') || folder(c.tree) !== folder(before)) out.push({ sha, commit: { message: c.message, committer: { date: c.date } } });
         }
-        return reply(200, out);
+        return reply(200, out.slice(end - size));
       }
     }
     if (method === 'POST' && path === '/git/blobs') return reply(201, { sha: this.blob(Buffer.from(body.content, body.encoding)) });

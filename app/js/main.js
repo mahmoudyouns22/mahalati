@@ -87,7 +87,7 @@ function Root({ store, saver, demo, invite }) {
   const [, redraw] = useReducer((n) => n + 1, 0);
   const [route, setRoute] = useState(() => parse(path()));
   const [today, setToday] = useState(isoDate());
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState(() => !store.meta.get('pin')); // choosing a code must not lock the one who has just chosen it
   const records = useRef(0);
   const showing = useRef(route);
 
@@ -102,7 +102,7 @@ function Root({ store, saver, demo, invite }) {
     const onVisible = () => {
       if (document.visibilityState === 'hidden') { leftAt = Date.now(); return; }
       refresh();
-      if (leftAt && Date.now() - leftAt > LOCK_AFTER) setUnlocked(false);
+      if (leftAt && Date.now() - leftAt > LOCK_AFTER && store.meta.get('pin')) setUnlocked(false);
     };
     document.addEventListener('visibilitychange', onVisible);
     onRoute(({ swiped }) => {
@@ -124,6 +124,8 @@ function Root({ store, saver, demo, invite }) {
     demo.translateDemo(store, language);
   }, [language]);
   const linked = Boolean(saver.link);
+  const code = useRef(invite); // used once: a device taken off the app later must not join again by itself
+  if (linked) code.current = null;
   useEffect(() => { if (invite && linked) history.replaceState({ depth: depthNow() }, ''); }, [linked]);
   applyTheme(store.meta.get('theme'));
   const model = useMemo(() => readModel(store, today), [records.current, today]);
@@ -140,7 +142,7 @@ function Root({ store, saver, demo, invite }) {
     if (!store.meta.get('lang')) return html`<${ChooseLanguage} />`;
     if (fee.state === 'locked') return html`<${Locked} />`;
     if (!demo && store.meta.get('pin') && !unlocked) return html`<${PinGate} onOpen=${() => setUnlocked(true)} />`;
-    if (!demo && !saver.link) return html`<${Activate} invite=${invite} />`;
+    if (!demo && !saver.link) return html`<${Activate} invite=${code.current} />`;
     return html`<div class="app">
       <${Tabs} page=${route.page === 'shop' ? 'home' : route.page} late=${model.late.length} />
       <div class="view">

@@ -11,8 +11,8 @@ const FORMS = {
 };
 
 export default {
-  months: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
-  monthsShort: ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'],
+  /** A month in a sentence, always as a number. */
+  month: (n) => `شهر ${n}`,
   currency: { IQD: 'دينار', USD: 'دولار' },
   count(n, unit) {
     const f = FORMS[unit];
@@ -22,8 +22,8 @@ export default {
   },
   /** The unpaid months as they read in a message. */
   period(names, first, last) {
-    if (names.length === 1) return `شهر ${names[0]}`;
-    if (names.length === 2) return `شهري ${first} و${last}`;
+    if (names.length === 1) return first;
+    if (names.length === 2) return `${first} و${last}`;
     return `${this.count(names.length, 'month')} من ${first} لحد ${last}`;
   },
   oldDebt: (period) => (period ? `${period}، ومعها حساب قديم` : 'حساب قديم'),
@@ -42,17 +42,12 @@ export default {
   'optional': 'اختياري',
   'when.now': 'الآن',
   'when.today': 'اليوم {time}',
-  'when.yesterday': 'البارحة {time}',
-  'when.todayDay': 'اليوم',
-  'when.yesterdayDay': 'البارحة',
-  'when.ago': 'قبل {days}',
 
   'tab.shops': 'المحلات',
   'tab.map': 'الخريطة',
   'tab.late': 'المتأخرين',
   'tab.settings': 'الإعدادات',
 
-  'save.off': 'فعّل الحفظ',
   'save.saved': 'محفوظ',
   'save.waiting': 'حفظ {n}',
   'save.saving': 'يحفظ…',
@@ -83,6 +78,7 @@ export default {
   'home.none': 'ماكو نتيجة',
   'home.new': 'محل جديد',
   'home.year': 'آخر 12 شهر',
+  'home.loading': 'نجيب بياناتك…',
   'filter.all': 'الكل',
   'filter.late': 'متأخر',
   'filter.vacant': 'فارغ',
@@ -237,7 +233,6 @@ export default {
   'set.night': 'ليل',
   'set.saving': 'الحفظ',
   'set.linked': 'آخر حفظ {when}',
-  'set.unlinked': 'بياناتك بهذا الجهاز بس. فعّل الحفظ حتى ما تضيع إذا ضاع الجهاز.',
   'set.autosave': 'حفظ تلقائي',
   'set.autosaveNote': 'بعد كل تعديل بثواني، إذا اكو نت',
   'set.device': 'اسم هذا الجهاز',
@@ -257,7 +252,6 @@ export default {
   'con.title': 'الحفظ أونلاين',
   'con.intro': 'كل تعديلاتك تنحفظ أونلاين، وتطلع على كل أجهزتك. إذا وصلك رمز جديد، الصقه هنا.',
   'con.code': 'رابط التفعيل أو الرمز',
-  'con.codeHint': 'الصق اللي وصلك من صاحب التطبيق.',
   'con.bad': 'هذا مو رابط تفعيل، أو ناقص منه شي. انسخه كامل والصقه مرة ثانية.',
   'con.offline': 'التفعيل يحتاج نت. اتصل بالنت وجرّب مرة ثانية.',
   'con.move': 'هذا الرمز مال مكان حفظ ثاني. إذا تكمل، بيانات هذا الجهاز تنرفع عليه وتختلط ويا بياناته.',
@@ -283,12 +277,28 @@ export default {
   'ver.sure': 'ترجع كل البيانات مثل ما كانت {when}؟',
   'ver.done': 'رجعت البيانات',
   'ver.now': 'الحالية',
-  'ver.needLink': 'فعّل الحفظ أول، حتى تصير عندك نسخ.',
+  'ver.older': 'نسخ أقدم',
 
   'bin.empty': 'ماكو شي محذوف',
   'bin.restore': 'رجّعه',
   'bin.restored': 'رجع',
+  'bin.clear': 'تفريغ المحذوفات',
+  'bin.clearNote': 'بعدها ما تقدر ترجّعها من هنا. تبقى بس بالنسخ القديمة.',
+  'bin.clearGo': 'فرّغها',
+  'bin.cleared': 'فرغت المحذوفات',
   'arc.empty': 'ما طلع أي مستأجر لحد الآن',
+  'arc.span': 'من {from} لحد {to}',
+
+  'off.title': 'إلغاء تفعيل هذا الجهاز',
+  'off.note': 'تنمسح البيانات من هذا الجهاز بس. تبقى محفوظة أونلاين وعلى باقي أجهزتك.',
+  'off.again': 'حتى يشتغل التطبيق هنا مرة ثانية يحتاج رابط التفعيل.',
+  'off.go': 'إلغاء التفعيل',
+  'off.done': 'انلغى تفعيل هذا الجهاز',
+  'off.waiting': 'اكو تعديلات بعدها ما انحفظت أونلاين. جرّب مرة ثانية.',
+
+  'help.title': 'محتاج مساعدة؟',
+  'help.body': 'خابر صاحب التطبيق على هذا الرقم.',
+  'help.message': 'السلام عليكم، عندي سؤال عن تطبيق محلاتي.',
 
   'pin.new': 'اختار رمز من 4 أرقام',
   'pin.again': 'اكتبه مرة ثانية',
@@ -301,7 +311,6 @@ export default {
   'pin.open': 'افتح',
   'pin.on': 'ينقفل إذا طلعت منه أكثر من دقيقتين',
   'pin.off': 'أي واحد يمسك الجهاز يشوف الحسابات',
-  'pin.needLink': 'فعّل الحفظ أول، حتى تقدر تفتح التطبيق إذا نسيت الرمز.',
   'pin.removed': 'انشال الرمز',
   'pin.saved': 'انحفظ الرمز',
 
@@ -334,8 +343,7 @@ export default {
   'upd.go': 'تحديث',
 
   'act.title': 'تفعيل هذا الجهاز',
-  'act.demo': 'جرّبه ببيانات مثال',
-  'act.help': 'رابط التفعيل ينطيك ياه صاحب التطبيق.',
+  'act.help': 'أول مرة لازم يتفعّل. افتح رابط التفعيل اللي دزلك ياه صاحب التطبيق، أو الصقه هنا.',
   'demo.bar': 'هاي بيانات مثال، ما تنحفظ',
   'demo.exit': 'خروج',
 
@@ -345,7 +353,6 @@ export default {
   'shop.empty': 'المحل فارغ',
   'msg.sampleName': 'أبو علي',
   'msg.sampleShop': 'أسواق النور',
-  'msg.samplePeriod': 'شهرين',
   'app.broken': 'صار خطأ بالشاشة. بياناتك محفوظة.',
   'app.reload': 'افتحه من جديد',
 

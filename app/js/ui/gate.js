@@ -2,13 +2,13 @@
 
 import { html, useState, useEffect, useRef } from '../../vendor/preact.js';
 import { Icon, Sheet, Field, Choice, useApp, useBusy, toast, errorText } from './parts.js';
-import { Connect } from './connect.js';
+import { Connect, codeProblem } from './connect.js';
+import { Seller } from './seller.js';
 import { defaultRepo } from '../config.js';
-import { readCode } from '../pairing.js';
+import { readCode, samePlace } from '../pairing.js';
 import { pinMatches, waitAfter } from '../pin.js';
 import { subscriptionState } from '../subscription.js';
 import { latinDigits } from '../format.js';
-import { waLink } from '../whatsapp.js';
 import { daysBetween } from '../dates.js';
 import { t, count, languages, lang } from '../i18n.js';
 
@@ -24,19 +24,15 @@ export function ChooseLanguage() {
     <div class="gate-body">${languages.map((l) => html`<button type="button" class="btn big-choice" lang=${l.id} onClick=${() => store.setMeta('lang', l.id)}>${l.name}</button>`)}</div></main>`;
 }
 
-/** The first screen on a new device. The app opens only once it is activated, which the seller's link does by itself. */
+/** The first screen on a new device. Nothing opens before it is activated, which the seller's link does by itself. */
 export function Activate({ invite }) {
   const { store } = useApp();
-  const [open, setOpen] = useState(Boolean(invite));
   return html`<main id="main" class="gate">
     <${Brand} />
     <div class="gate-body">
-      <h1>${open ? t('act.title') : t('wel.title')}</h1>
-      ${open ? html`<${Connect} invite=${invite} />` : html`
-        <p>${t('wel.body')}</p>
-        <button type="button" class="btn primary" onClick=${() => setOpen(true)}><${Icon} name="key" />${t('act.title')}</button>
-        <a class="btn" href=${`./?demo=${lang()}`}><${Icon} name="building-store" />${t('act.demo')}</a>
-        <p class="quiet">${t('act.help')}</p>`}
+      <h1>${t('act.title')}</h1>
+      ${!invite && html`<p>${t('act.help')}</p>`}
+      <${Connect} invite=${invite} />
       <${Choice} name="lang" class="gate-langs" hideLabel label=${t('set.language')} value=${lang()} onChange=${(id) => store.setMeta('lang', id)} options=${languages.map((l) => [l.id, l.name])} />
     </div></main>`;
 }
@@ -74,6 +70,7 @@ export function PinGate({ onOpen }) {
   const [left, setLeft] = useState(0);
   const [forgot, setForgot] = useState(false);
   const [key, setKey] = useState('');
+  const [busy, run] = useBusy();
   const tries = store.meta.get('pinTries') ?? { wrong: 0, until: 0 };
 
   useEffect(() => {
@@ -93,32 +90,29 @@ export function PinGate({ onOpen }) {
     setNote(t('pin.wrong'));
     await store.setMeta('pinTries', { wrong, until: Date.now() + waitAfter(wrong) * 1000 });
   };
-  const recover = async () => {
-    if (!saver.link || readCode(key, defaultRepo())?.token !== saver.link.token) { setNote(t('pin.wrong')); return; }
+  /** Any key to the same data opens it. One this device has not seen, like a new one from the seller, has to work first. */
+  const recover = () => run(async () => {
+    const link = readCode(key, defaultRepo());
+    if (!link || !samePlace(link, saver.link)) { setNote(t('pin.wrong')); return; }
+    if (link.token !== saver.link.token) try { await saver.connect(link); } catch (problem) { setNote(codeProblem(problem)); return; }
     await store.setMeta('pin', null);
     await store.setMeta('pinTries', null);
     onOpen();
-  };
+  });
   return html`<main id="main" class="gate pin-gate">
     <span class="gate-icon"><${Icon} name="lock" /></span>
     <h1>${t('pin.enter')}</h1>
     <p class="field-error" role="alert">${left > 0 ? t('pin.wait', { n: left }) : note}</p>
     ${forgot ? html`<div class="gate-body">
         <${Field} label=${t('con.code')} hint=${t('pin.forgotNote')}><input type="password" dir="ltr" autocomplete="off" value=${key} onInput=${(event) => setKey(event.target.value)} /><//>
-        <button type="button" class="btn primary" onClick=${recover}><${Icon} name="lock-open" />${t('pin.open')}</button></div>`
+        <button type="button" class="btn primary" onClick=${recover} disabled=${busy} aria-busy=${busy}><${Icon} name=${busy ? 'loader-2' : 'lock-open'} />${t('pin.open')}</button>
+        <${Seller} /></div>`
       : html`<${CodeEntry} onCode=${check} disabled=${left > 0} />
         <button type="button" class="btn slim" onClick=${() => { setNote(null); setForgot(true); }}>${t('pin.forgot')}</button>`}
   </main>`;
 }
 
 // The yearly fee
-
-function Seller({ phone }) {
-  if (!phone) return null;
-  return html`<p class="seller-number" dir="ltr">${phone}</p>
-    <div class="pair"><a class="btn wa" href=${waLink(phone, t('sub.waMessage'))} target="_blank" rel="noopener"><${Icon} name="brand-whatsapp" />${t('act.whatsapp')}</a>
-    <a class="btn" href=${`tel:${phone}`}><${Icon} name="phone-call" />${t('act.call')}</a></div>`;
-}
 
 export function Locked() {
   const { store, saver, today } = useApp();
@@ -134,7 +128,7 @@ export function Locked() {
       <span class="gate-icon"><${Icon} name="lock" /></span>
       <h1>${t('sub.lockedTitle')}</h1>
       <p>${t('sub.lockedBody')}</p>
-      <${Seller} phone=${store.meta.get('subscription')?.contactPhone} />
+      <${Seller} message=${t('sub.waMessage')} />
       <button type="button" class="btn slim" onClick=${again} disabled=${busy}><${Icon} name=${busy ? 'loader-2' : 'refresh'} />${t('sub.check')}</button>
     </div></main>`;
 }
@@ -149,7 +143,7 @@ export function EndingNotice({ daysLeft }) {
   const close = () => store.setMeta('endingSeen', today);
   return html`<${Sheet} title=${endingText(daysLeft)} onClose=${close} foot=${html`<button type="button" class="btn primary grow" onClick=${close}>${t('sub.later')}</button>`}>
     <p>${t('sub.call')}</p>
-    <${Seller} phone=${store.meta.get('subscription')?.contactPhone} />
+    <${Seller} message=${t('sub.waMessage')} />
   <//>`;
 }
 
