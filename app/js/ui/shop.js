@@ -52,6 +52,8 @@ function Months({ row, today }) {
     return known.get(month) ?? { month, state: outside ? 'none' : 'next', rent: outside ? 0 : rentFor(tenancy, month), due: dueDate(tenancy, month) };
   });
   const words = { paid: () => t('st.paid'), soon: (m) => t('st.soon', { date: dateLabel(m.due) }), next: (m) => t('st.soon', { date: dateLabel(m.due) }), today: () => t('st.today'), none: () => '' };
+  const amountOf = (m) => (m.state === 'none' ? '' : grouped(m.state === 'paid' || !m.left ? m.rent : m.left));
+  const longest = Math.max(...panes.map((m) => amountOf(m).length));
   return html`<section class="block card months">
     <header class="block-head"><h2>${t('shop.months')}</h2>
       ${first < last && html`<div class="years">
@@ -61,9 +63,9 @@ function Months({ row, today }) {
       </div>`}
       ${first === last && html`<b class="year">${year}</b>`}
     </header>
-    <ul class="year-grid">${panes.map((m) => html`<li key=${m.month} class="pane" data-state=${m.state} aria-label=${`${monthLabel(m.month)} ${(words[m.state] ?? ((x) => t('st.left', { amount: grouped(x.left) })))(m)}`}>
+    <ul class="year-grid" style=${{ '--longest': longest }}>${panes.map((m) => html`<li key=${m.month} class="pane" data-state=${m.state} aria-label=${`${monthLabel(m.month)} ${(words[m.state] ?? ((x) => t('st.left', { amount: grouped(x.left) })))(m)}`}>
       <small>${monthNumber(m.month)}${m.state === 'paid' && html`<${Icon} name="check" />`}</small>
-      <b>${m.state !== 'none' && grouped(m.state === 'paid' || !m.left ? m.rent : m.left)}</b>
+      <b>${amountOf(m)}</b>
       ${m.state === 'part' && html`<i style=${{ '--done': `${Math.round((m.paid / m.rent) * 100)}%` }}></i>`}
     </li>`)}</ul>
   </section>`;

@@ -24,6 +24,8 @@ function draw(image, longest) {
   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#fff'; // a see-through picture, like a logo, would turn black
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }

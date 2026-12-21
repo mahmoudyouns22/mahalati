@@ -78,11 +78,11 @@
 .row:active { background: var(--raised); }
 .row small { color: var(--soft); }
 .row-shop { display: grid; gap: 1px; line-height: 1.45; }
-.row-shop small, .row-tenant { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A long shop name takes a second line before it is cut. */
-.row-shop b, .shop-name h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+.row-shop small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name takes a second line before it is cut. A number is never cut. */
+.row-shop b, .row-tenant span, .shop-name h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
 .row-owes { display: grid; justify-items: end; gap: 1px; line-height: 1.45; }
-.row-owes b { font-size: 1.06em; white-space: nowrap; }
+.row-owes b { font-size: 1.06em; }
 .row-owes b small { color: inherit; }
 .row .thumb { width: 84px; height: 72px; }
 @media (max-width: 359px) { .row .thumb { width: 60px; height: 60px; } }
@@ -157,11 +157,13 @@
 .years { display: flex; align-items: center; gap: 2px; font-weight: 600; margin-inline-end: -10px; }
 .years .back .icon { rotate: 180deg; }
 .year { color: var(--soft); font-weight: 500; }
-.year-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.months { container: months / inline-size; }
+.year-grid { --across: 3; display: grid; grid-template-columns: repeat(var(--across), 1fr); gap: 6px; }
 .pane { position: relative; display: grid; align-content: space-between; min-height: 64px; padding: 8px 10px; border-radius: var(--round); background: var(--raised); overflow: hidden; line-height: 1.4; }
 .pane small { display: flex; align-items: center; justify-content: space-between; color: var(--soft); }
 .pane small .icon { color: var(--paid); width: 1.2em; height: 1.2em; stroke-width: 2.2; }
-.pane b { font-weight: 500; white-space: nowrap; }
+/* Millions still fit in the box: the letters shrink to the space that is left for the longest amount of the year. */
+.pane b { font-weight: 500; white-space: nowrap; font-size: min(1em, calc((100cqi / var(--across) - 26px) / (var(--longest) * .55))); }
 .pane[data-state=late] { background: var(--late-tint); color: var(--late); }
 .pane:is([data-state=part], [data-state=today]) { background: var(--part-tint); color: var(--part); }
 .pane:is([data-state=late], [data-state=part], [data-state=today]) :is(b, small) { color: inherit; }
@@ -170,7 +172,8 @@
 .pane:is([data-state=next], [data-state=soon]) b { color: var(--soft); font-weight: 400; }
 .pane i { position: absolute; inset: auto 0 0; height: 4px; background: linear-gradient(to left, var(--part-solid) var(--done), transparent 0); }
 [dir=ltr] .pane i { background: linear-gradient(to right, var(--part-solid) var(--done), transparent 0); }
-@media (min-width: 560px) { .year-grid { grid-template-columns: repeat(6, 1fr); } }
+@container months (min-width: 420px) { .year-grid { --across: 4; } }
+@container months (min-width: 600px) { .year-grid { --across: 6; } }
 
 /* Paying */
 .pay .sheet-body { gap: 14px; }
@@ -340,7 +343,7 @@ html:has(.gate) { scrollbar-gutter: auto; } /* the dark side reaches the edge of
   .tools .search { flex: 0 1 300px; }
   .tools .search input[type=search] { min-height: 44px; }
   .filters button { min-height: 38px; }
-  .tools .btn { order: 1; }
+  .tools .btn { order: 1; white-space: nowrap; }
 
   .table-head, .row { display: grid; grid-template-columns: 92px minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, .95fr) 156px minmax(0, 1.05fr) 20px; gap: 0 18px; }
   .table-head { padding: 10px 18px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: .84em; }
@@ -348,7 +351,7 @@ html:has(.gate) { scrollbar-gutter: auto; } /* the dark side reaches the edge of
   .row .thumb { width: 92px; height: 68px; }
   .row .marks { grid-area: auto; height: 22px; }
   .row-tenant.wide { display: grid !important; line-height: 1.45; }
-  .row-tenant small { justify-self: start; }
+  .row-tenant small { justify-self: start; overflow-wrap: anywhere; }
   .row-owes { justify-items: start; }
   .row-go { color: var(--edge); }
   .row-go .icon { width: 18px; height: 18px; }
@@ -374,6 +377,14 @@ html:has(.gate) { scrollbar-gutter: auto; } /* the dark side reaches the edge of
   .brand p { font-size: 2.4em; }
   .brand-months { gap: 10px; padding: 10px; }
   .gate-body { align-content: center; }
+}
+
+/* A laptop window that does not fill the screen, which is how the app opens from its icon */
+@media (min-width: 960px) and (max-width: 1239px) {
+  .app { grid-template-columns: 190px minmax(0, 1fr); }
+  .home, .shop, .page { padding-inline: 22px; }
+  .table-head, .row { grid-template-columns: 72px minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(0, .95fr) 96px minmax(0, 1.2fr) 16px; column-gap: 14px; padding-inline: 14px; }
+  .row .thumb { width: 72px; height: 56px; }
 }
 
 /* Inside a dialog a card is only a section */

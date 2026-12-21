@@ -53,7 +53,7 @@ function Row({ row, today, view }) {
   return html`<li><a class="row" href=${`#/shop/${shop.id}`} data-shop=${shop.id}>
     <${Thumb} row=${row} />
     <span class="row-shop"><b>${shop.name}</b>${tenancy && html`<small class="narrow">${tenancy.name}</small>`}${shop.area && html`<small class=${tenancy ? 'wide' : ''}>${shop.area}</small>`}</span>
-    <span class="row-tenant wide">${tenancy ? html`${tenancy.name}${tenancy.phone && html`<small dir="ltr">${tenancy.phone}</small>`}` : html`<small>${t('st.vacant')}</small>`}</span>
+    <span class="row-tenant wide">${tenancy ? html`<span>${tenancy.name}</span>${tenancy.phone && html`<small dir="ltr">${tenancy.phone}</small>`}` : html`<small>${t('st.vacant')}</small>`}</span>
     <span class="row-rent wide">${rent > 0 && html`${grouped(rent)} <small>${currencyName(currency)}</small>`}</span>
     <${Year} book=${book} today=${today} />
     <span class="row-owes">
