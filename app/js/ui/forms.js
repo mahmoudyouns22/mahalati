@@ -24,7 +24,7 @@ export function useShopFields(shop) {
   const [notes, setNotes] = useState(shop?.notes ?? '');
   return {
     name, setName, type, setType, area, setArea, notes, setNotes,
-    check: () => (name.trim() ? {} : { name: t('form.needName') }),
+    check: (row) => (name.trim() ? {} : { name: say(row, 'form.needName') }),
     patch: () => ({ name: name.trim(), type, area: area.trim() || undefined, notes: notes.trim() || undefined }),
   };
 }
@@ -34,8 +34,9 @@ const FEW = 11;
 /** The signs to choose a kind from: the common ones, and all of them after one press. */
 function TypePicker({ value, onChange, row }) {
   const kinds = Object.entries(TYPES);
-  const [all, setAll] = useState(kinds.findIndex(([id]) => id === value) >= FEW);
-  return html`<fieldset class="types"><legend class="field-label">${say(row, 'form.type')}</legend><div>${(all ? kinds : kinds.slice(0, FEW)).map(([id, icon]) => html`
+  const [all, setAll] = useState(false);
+  const [few] = useState(() => { const first = kinds.slice(0, FEW); return first.some(([id]) => id === value) ? first : [...kinds.filter(([id]) => id === value), ...first.slice(0, -1)]; });
+  return html`<fieldset class="types"><legend class="field-label">${say(row, 'form.type')}</legend><div>${(all ? kinds : few).map(([id, icon]) => html`
     <label key=${id}><input type="radio" name="type" checked=${value === id} onChange=${() => onChange(id)} /><span><${Icon} name=${icon} />${t(`type.${id}`)}</span></label>`)}
     ${!all && html`<button type="button" onClick=${() => setAll(true)}><span><${Icon} name="dots" />${t('form.moreTypes')}</span></button>`}</div></fieldset>`;
 }
@@ -160,7 +161,7 @@ export function NewShop() {
 
   return html`<${Sheet} title=${t('form.newShop')} onClose=${() => back('/')} class="tall" foot=${html`<${SaveFoot} onSave=${save} busy=${busy} />`}>
     <${ShopFields} f=${shop} errors=${errors} />
-    <div class="pair">
+    <div class="pair price">
       <${Field} label=${t('form.price')} error=${errors.price}><${AmountInput} value=${price} onValue=${setPrice} currency=${currency} /><//>
       <${Choice} name="currency" label=${t('form.currency')} value=${currency} onChange=${setCurrency} options=${CURRENCIES()} />
     </div>
@@ -221,7 +222,7 @@ export function NewPlace() {
   const [errors, setErrors] = useState({});
   const [busy, run] = useBusy();
   const save = () => run(async () => {
-    if (showErrors(setErrors, { ...place.check(), ...(price ? {} : { price: t('form.needPrice') }), ...owner.check() })) return;
+    if (showErrors(setErrors, { ...place.check(RENTING), ...(price ? {} : { price: t('form.needPrice') }), ...owner.check() })) return;
     const id = newId();
     const { firstMonth, oldDebt } = owner.opening();
     await store.save([
@@ -233,7 +234,7 @@ export function NewPlace() {
   });
   return html`<${Sheet} title=${t('mine.new')} onClose=${() => back('/renting')} class="tall" foot=${html`<${SaveFoot} onSave=${save} busy=${busy} />`}>
     <${ShopFields} f=${place} errors=${errors} row=${RENTING} />
-    <div class="pair">
+    <div class="pair price">
       <${Field} label=${t('form.price')} error=${errors.price}><${AmountInput} value=${price} onValue=${setPrice} currency=${currency} /><//>
       <${Choice} name="currency" label=${t('form.currency')} value=${currency} onChange=${setCurrency} options=${CURRENCIES()} />
     </div>
@@ -253,7 +254,7 @@ export function EditPlace({ row }) {
   const [busy, run] = useBusy();
   const close = () => back(`/shop/${row.shop.id}`);
   const save = () => run(async () => {
-    if (showErrors(setErrors, { ...place.check(), ...owner.check() })) return;
+    if (showErrors(setErrors, { ...place.check(RENTING), ...owner.check() })) return;
     const started = !tenancy.oldDebt && owner.startDate !== tenancy.startDate;
     await store.save([{ type: 'place', id: row.shop.id, patch: {
       ...place.patch(), ...ownerPatch(owner), currency, ...(tenancy.oldDebt ? { oldDebt: debt ?? 0 } : {}), ...(started ? { firstMonth: monthOf(owner.startDate) } : {}),

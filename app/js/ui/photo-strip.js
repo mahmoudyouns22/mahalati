@@ -1,7 +1,7 @@
 // The photos of a shop: the first one large, the rest under it, and a full-screen viewer.
 
 import { html, useState, useEffect, useLayoutEffect, useRef } from '../../vendor/preact.js';
-import { Icon, IconButton, useApp, useBusy, usePhotoUrl, toast } from './parts.js';
+import { Icon, IconButton, useApp, useBusy, useModal, usePhotoUrl, toast } from './parts.js';
 import { addPhotos } from '../photos.js';
 import { loadFullPhoto } from '../sync.js';
 import { back } from '../router.js';
@@ -59,15 +59,13 @@ function Slide({ photo, near }) {
 export function PhotoViewer({ row, photoId }) {
   const { store } = useApp();
   const { shop, photos } = row;
-  const dialog = useRef();
   const track = useRef();
   const [at, setAt] = useState(photoId);
   const close = () => back(`/shop/${shop.id}`);
+  const modal = useModal(close);
 
   useLayoutEffect(() => {
-    dialog.current.showModal();
     track.current.querySelector(`[data-id="${photoId}"]`)?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'center' });
-    return () => dialog.current?.close();
   }, []);
   useEffect(() => {
     const seen = new IntersectionObserver((entries) => {
@@ -90,7 +88,7 @@ export function PhotoViewer({ row, photoId }) {
     close();
     toast(t('photo.deleted'), () => store.restore('photo', photo.id));
   };
-  return html`<dialog ref=${dialog} class="viewer" aria-label=${t('shop.photos')} onCancel=${(event) => { event.preventDefault(); close(); }} onKeyDown=${onKeyDown}>
+  return html`<dialog ...${modal} class="viewer" aria-label=${say(row, 'shop.photos')} tabindex="-1" onKeyDown=${onKeyDown}>
     <ul class="slides" ref=${track}>${photos.map((p, i) => html`<${Slide} key=${p.id} photo=${p} near=${Math.abs(i - index) <= 1} />`)}</ul>
     <header><${IconButton} icon="x" label=${t('close')} onClick=${close} />
       <p><b>${t('photo.of', { n: index + 1, total: photos.length })}</b><small>${dateLabel(isoDate(new Date(photo.takenAt)))}</small></p></header>

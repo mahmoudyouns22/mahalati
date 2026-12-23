@@ -73,7 +73,7 @@ export function usePrice({ base, currency, start = base }) {
 }
 
 export const PriceFields = ({ price, label, error, ...rest }) => html`
-  <div class="pair">
+  <div class="pair price">
     <${Field} label=${label} error=${error}><${AmountInput} value=${price.value ?? null} onValue=${price.setValue} currency=${price.currency} ...${rest} /><//>
     <${Choice} name="currency" label=${t('form.currency')} value=${price.currency} onChange=${price.setCurrency} options=${CURRENCIES()} />
   </div>

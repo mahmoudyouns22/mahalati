@@ -93,7 +93,7 @@ function Place({ row }) {
   return html`<section class="block card place-block">
     <header class="block-head"><h2>${t('shop.place')}</h2>${shop.geo && html`<a class="btn slim" href=${`#/shop/${shop.id}/place`}>${t('map.change')}</a>`}</header>
     ${shop.geo
-      ? html`<${MiniMap} row=${row} /><a class="btn" href=${directionsLink(shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${t('map.go')}</a>`
+      ? html`<${MiniMap} row=${row} /><a class="btn" href=${directionsLink(shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${say(row, 'map.go')}</a>`
       : html`<a class="btn" href=${`#/shop/${shop.id}/place`}><${Icon} name="map-pin-plus" />${t('map.set')}</a>`}
   </section>`;
 }

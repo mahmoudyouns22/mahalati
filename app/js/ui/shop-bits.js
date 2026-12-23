@@ -18,7 +18,8 @@ export const TYPES = {
   butcher: 'meat', greengrocer: 'carrot', nursery: 'plant-2', tailor: 'needle-thread', books: 'book', clinic: 'stethoscope', school: 'school', hotel: 'bed',
   house: 'home', apartment: 'building-community', other: 'category',
 };
-export const typeIcon = (type) => TYPES[type] ?? TYPES.other;
+/** Shops from before these kinds existed are all `other`. They keep the sign of a shop. */
+export const typeIcon = (type) => (type === 'other' ? TYPES.shop : TYPES[type] ?? TYPES.shop);
 
 /** The shop's main photo. Until one is taken, the sign of its kind stands in its place. */
 export function Thumb({ row, class: extra = '' }) {

@@ -11,7 +11,9 @@ export function watchKeyboard() {
     if (seen.width !== width) { width = seen.width; tallest = 0; } // the phone was turned
     tallest = Math.max(tallest, innerHeight, seen.height);
     root.style.setProperty('--seen', `${seen.height}px`);
-    root.style.setProperty('--seen-top', `${Math.max(0, seen.offsetTop)}px`);
+    // Some iPhones keep a few pixels of offset after the keyboard has gone. Only what really fits counts.
+    const free = Math.max(innerHeight, root.clientHeight) - seen.height;
+    root.style.setProperty('--seen-top', `${Math.max(0, Math.min(seen.offsetTop, free))}px`);
     const field = document.activeElement;
     const typing = tallest - seen.height > 140 && Boolean(field?.matches('input, textarea'));
     if (typing === (root.dataset.keyboard === '')) return;

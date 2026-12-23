@@ -46,6 +46,10 @@ export function Total({ total, shares, renting }) {
   </div>`;
 }
 
+/** Millions beside a name are too wide for a phone, so then every amount of the list goes under its name. */
+export const tableClass = (rows, view) => (rows.some(({ shop, tenancy, book }) => (book
+  ? inView(book.owed, tenancy.currency, view) : inView(shop.price ?? 0, shop.currency, view))[0] >= 1e6) ? 'table roomy' : 'table');
+
 export function Row({ row, today, view }) {
   const { shop, tenancy, book } = row;
   const status = statusOf({ ...row, today, view }, true);
@@ -96,7 +100,7 @@ export function Home({ fee }) {
           <button type="button" aria-pressed=${filter === id} onClick=${() => setFilter(id)}>${label} <small>${n}</small></button>`)}</div>
         <a class="btn primary slim" href="#/new"><${Icon} name="plus" />${t('home.new')}</a>
       </div>
-      ${found.length > 0 ? html`<div class="table">
+      ${found.length > 0 ? html`<div class=${tableClass(rows, view)}>
         <p class="table-head" aria-hidden="true"><span></span><span>${t('form.name')}</span><span>${t('form.tenant')}</span><span>${t('form.price')}</span><span>${t('home.year')}</span><span>${t('shop.owes')}</span><span></span></p>
         <ul>${found.map((row) => html`<${Row} key=${row.shop.id} row=${row} today=${today} view=${view} />`)}</ul>
       </div>`

@@ -154,9 +154,9 @@ input[dir=ltr] { text-align: left; }
 .bad input { border-color: var(--late); }
 .amount-box { position: relative; display: block; }
 .amount-box input { font-weight: 600; }
-[dir=rtl] .amount-box input { padding-left: 74px; }
-[dir=ltr] .amount-box input { padding-right: 64px; text-align: left; }
-.amount-unit { position: absolute; inset-inline-end: 14px; top: 50%; translate: 0 -50%; color: var(--soft); pointer-events: none; }
+[dir=rtl] .amount-box input { padding-left: 60px; }
+[dir=ltr] .amount-box input { padding-right: 60px; text-align: left; }
+.amount-unit { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); color: var(--soft); pointer-events: none; }
 button.amount-unit { display: flex; align-items: center; gap: 6px; inset-inline-end: 8px; min-height: 44px; padding: 0 12px; border-radius: 6px; background: var(--raised); color: var(--ink); font-weight: 500; pointer-events: auto; }
 button.amount-unit .icon { width: 1.1em; height: 1.1em; color: var(--accent-ink); }
 /* A date's own text is hidden, because the browser writes it in the phone's language. The app writes it over the field. */
@@ -166,9 +166,11 @@ button.amount-unit .icon { width: 1.1em; height: 1.1em; color: var(--accent-ink)
 .date-box > span { position: absolute; inset: 0 15px; display: flex; align-items: center; pointer-events: none; }
 .date-box .icon { width: 1.1em; height: 1.1em; margin-inline-start: auto; color: var(--soft); }
 .pair > * { min-width: 0; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 12px; align-items: start; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 16px 12px; align-items: start; }
+.pair.price { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } /* millions fit beside the two currencies */
+@media (max-width: 339px) { .pair.price { grid-template-columns: minmax(0, 1fr); } }
 
-.choice-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: var(--round); background: var(--raised); }
+.choice-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 3px; border-radius: var(--round); background: var(--raised); }
 .choice .field-label { margin-bottom: 6px; }
 .choice label { position: relative; display: grid; cursor: pointer; }
 .choice input, .types input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
@@ -188,10 +190,10 @@ button.amount-unit .icon { width: 1.1em; height: 1.1em; color: var(--accent-ink)
 .list > li + li { border-top: 1px solid var(--line); }
 .switch { cursor: pointer; }
 .switch input { appearance: none; position: relative; width: 46px; height: 28px; margin: 0; flex: none; border-radius: 99px; background: var(--edge); cursor: pointer; transition: background-color .2s; }
-.switch input::after { content: ""; position: absolute; inset-block: 3px; inset-inline-start: 3px; width: 22px; border-radius: 99px; background: #fff; transition: translate .2s var(--ease); }
+.switch input::after { content: ""; position: absolute; inset-block: 3px; inset-inline-start: 3px; width: 22px; border-radius: 99px; background: #fff; transition: transform .2s var(--ease); }
 .switch input:checked { background: var(--accent); }
-.switch input:checked::after { translate: 18px; }
-[dir=rtl] .switch input:checked::after { translate: -18px; }
+.switch input:checked::after { transform: translateX(18px); }
+[dir=rtl] .switch input:checked::after { transform: translateX(-18px); }
 
 /* Dialogs: up from the bottom on a phone, in the middle of a laptop screen, and long forms down its side */
 dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: none; }
@@ -199,11 +201,11 @@ dialog::backdrop { background: var(--shade); animation: fade .2s; }
 dialog:focus { outline: 0; }
 html:has(dialog[open]) { overflow: hidden; } /* the page behind stays where it was */
 /* A sheet covers exactly what the keyboard leaves free (--seen), and its box never grows taller than that. */
-.sheet { inset: var(--seen-top, 0px) 0 auto; width: 100%; height: var(--seen, 100dvh); margin: 0; background: none; overflow: hidden; }
+.sheet { inset: var(--seen-top, 0px) 0 auto; width: 100%; height: var(--seen, 100dvh); margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: none; overflow: hidden; }
 .sheet[open] { display: flex; flex-direction: column; justify-content: flex-end; }
 .sheet-box { display: flex; flex-direction: column; min-height: 0; max-height: min(94%, 900px); background: var(--surface); border-radius: 16px 16px 0 0; animation: rise .28s var(--ease); }
 .sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 8px 20px; border-bottom: 1px solid var(--line); }
-.sheet-head h2 { font-size: 1.125em; }
+.sheet-head h2 { min-width: 0; font-size: 1.125em; }
 .sheet-head .icon-btn { margin-inline-end: -10px; }
 .sheet-body { position: relative; flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; padding: 18px 20px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .sheet-foot { flex: none; display: flex; gap: 10px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
@@ -216,6 +218,11 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind stays where it w
   .sheet.tall .sheet-body { flex-grow: 1; }
 }
 @media (max-height: 480px) { .sheet-head { min-height: 48px; padding-block: 2px; } .sheet-foot { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } }
+/* Typing on a phone that lies on its side leaves a strip this low. The field gets all of it. */
+@media (max-height: 300px), (max-height: 430px) and (min-width: 560px) {
+  [data-keyboard] .sheet-head { display: none; }
+  [data-keyboard] .sheet-box { max-height: 100%; }
+}
 [data-keyboard] .sheet-foot { padding-bottom: 8px; }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes slide { from { transform: translateX(var(--from, 40px)); opacity: 0; } }
@@ -238,5 +245,5 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind stays where it w
 :root:has(dialog[open]) .toast { inset: calc(var(--seen-top, 0px) + env(safe-area-inset-top) + 12px) 16px auto; } /* never over the save button */
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+  *, ::before, ::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 }

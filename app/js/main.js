@@ -121,7 +121,7 @@ function Root({ store, saver, demo, invite }) {
     if (!demo && !saver.link) return html`<${Activate} invite=${code.current} />`;
     return html`<div class="app">
       <${Tabs} page=${route.page !== 'shop' ? route.page : row?.renting ? 'renting' : 'home'} badges=${{ late: model.late.length, renting: model.renting.filter((r) => r.book.overdue > 0).length }} />
-      <div class="view">
+      <div class=${route.page === 'map' ? 'view map-view' : 'view'}>
         ${demo && html`<p class="bar demo"><${Icon} name="info-circle" /><span>${t('demo.bar')}</span><a href=${`./?lang=${language}`}>${t('demo.exit')}</a></p>`}
         ${route.page === 'home' && html`<${Home} fee=${fee} />`}
         ${route.page === 'map' && html`<${MapPage} key=${document.documentElement.dataset.theme + language} sheet=${route.sheet} />`}

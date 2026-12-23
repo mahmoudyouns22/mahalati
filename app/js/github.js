@@ -37,6 +37,14 @@ const README = `# بيانات تطبيق محلاتي
 Data for the Mahalati app, written by the app. Keep this repository private.
 `;
 
+/** Gives up on an answer that never comes. Phones from before 2022 cannot make this signal by themselves. */
+export function timeLimit(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), ms);
+  return stop.signal;
+}
+
 export class GitHub {
   constructor({ token, owner, repo, branch = 'main' }, fetcher = (...args) => fetch(...args)) {
     Object.assign(this, { token, owner, repo, branch, fetcher });
@@ -54,7 +62,7 @@ export class GitHub {
           ...(body && { 'Content-Type': 'application/json' }),
         },
         body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(body?.encoding === 'base64' ? 180000 : 45000),
+        signal: timeLimit(body?.encoding === 'base64' ? 180000 : 45000),
       });
       if (res.ok) return raw ? await res.arrayBuffer() : await res.json();
     } catch (error) {

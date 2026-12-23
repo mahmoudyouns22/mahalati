@@ -2,7 +2,7 @@
 
 import { html, useMemo } from '../../vendor/preact.js';
 import { Icon, useApp } from './parts.js';
-import { Row, Total, sharesOf } from './home.js';
+import { Row, Total, sharesOf, tableClass } from './home.js';
 import { SaveButton } from './save-button.js';
 import { joinTotals } from '../rate.js';
 import { monthOf } from '../dates.js';
@@ -22,7 +22,7 @@ export function Renting() {
     </section>`}
     ${rows.length > 0 ? html`
       <div class="tools"><h2>${t('mine.places')}</h2><a class="btn primary slim" href="#/renting/new"><${Icon} name="plus" />${t('mine.new')}</a></div>
-      <div class="table">
+      <div class=${tableClass(rows, view)}>
         <p class="table-head" aria-hidden="true"><span></span><span>${t('mine.formName')}</span><span>${t('mine.formTenant')}</span><span>${t('form.price')}</span><span>${t('home.year')}</span><span>${t('mine.shopOwes')}</span><span></span></p>
         <ul>${rows.map((row) => html`<${Row} key=${row.shop.id} row=${row} today=${today} view=${view} />`)}</ul>
       </div>`

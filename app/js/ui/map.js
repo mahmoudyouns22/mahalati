@@ -1,13 +1,13 @@
 // The map of all shops, the small map on a shop's page, and choosing where a shop is.
 
-import { html, useState, useEffect, useLayoutEffect, useRef } from '../../vendor/preact.js';
-import { Icon, IconButton, Sheet, Field, useApp, useBusy, toast } from './parts.js';
+import { html, useState, useEffect, useRef } from '../../vendor/preact.js';
+import { Icon, IconButton, Sheet, Field, useApp, useBusy, useModal, toast } from './parts.js';
 import { Status, statusOf, typeIcon } from './shop-bits.js';
 import { icons } from './icons.js';
 import { place, readPlace, directionsLink } from '../geo.js';
 import { typesOf } from '../model.js';
 import { back } from '../router.js';
-import { t, lang } from '../i18n.js';
+import { t, say, lang } from '../i18n.js';
 
 const IRAQ = { center: [44.1, 35.4], zoom: 5.4 };
 const STYLE = { day: 'https://tiles.openfreemap.org/styles/positron', night: 'https://tiles.openfreemap.org/styles/fiord' };
@@ -152,8 +152,8 @@ export function MapPage({ sheet }) {
       : !placed.length && html`<div class="map-note"><b>${t('map.none')}</b><p>${t('map.noneBody')}</p></div>`}
     ${row && html`<section class="map-card">
       <div><b>${row.shop.name}</b><p class="quiet">${whose(row)}</p><${Status} status=${statusOf({ ...row, today, view })} /></div>
-      <div class="pair"><a class="btn primary" href=${`#/shop/${row.shop.id}`}>${t('map.open')}</a>
-      <a class="btn" href=${directionsLink(row.shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${t('map.go')}</a></div>
+      <div class="pair"><a class="btn primary" href=${`#/shop/${row.shop.id}`}>${say(row, 'map.open')}</a>
+      <a class="btn" href=${directionsLink(row.shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${say(row, 'map.go')}</a></div>
     </section>`}
     ${sheet === 'missing' && html`<${Sheet} title=${t('map.missing', { n: missing.length })} onClose=${() => back('/map')}>
       <ul class="list">${missing.map((row) => [row.shop, whose(row)]).map(([shop, who]) => html`<li key=${shop.id}><a class="line" href=${`#/shop/${shop.id}/place`}>
@@ -181,7 +181,6 @@ export function PlacePicker({ row }) {
   const { store, model } = useApp();
   const { shop } = row;
   const type = typesOf(row).shop;
-  const dialog = useRef();
   const box = useRef();
   const neighbour = [...model.rows, ...model.renting].find((r) => r.shop.geo)?.shop.geo;
   const start = shop.geo ?? neighbour;
@@ -191,8 +190,8 @@ export function PlacePicker({ row }) {
   const [looking, setLooking] = useState(false);
   const [busy, run] = useBusy();
   const close = () => back(`/shop/${shop.id}`);
+  const modal = useModal(close);
 
-  useLayoutEffect(() => { dialog.current.showModal(); return () => dialog.current?.close(); }, []);
   useEffect(() => {
     if (!map) return;
     map.on('moveend', (event) => {
@@ -222,12 +221,12 @@ export function PlacePicker({ row }) {
     toast(text, geo ? undefined : () => store.save([{ type, id: shop.id, patch: { geo: before } }]));
   });
 
-  return html`<dialog ref=${dialog} class="place" aria-label=${t('shop.place')} onCancel=${(event) => { event.preventDefault(); close(); }}>
+  return html`<dialog ...${modal} class="place" aria-label=${t('shop.place')} tabindex="-1">
     <header class="sheet-head"><h2>${shop.name}</h2><${IconButton} icon="x" label=${t('close')} onClick=${close} /></header>
     <div class="place-map"><div class="map-box" ref=${box}></div>${!failed && html`<${Pin} row=${row} />`}${failed && html`<p class="map-note"><${Icon} name="cloud-off" />${t('map.offline')}</p>`}</div>
     <div class="place-tools">
-      ${note ? html`<p class=${note.bad ? 'field-error' : 'quiet'} role="status"><${Icon} name=${note.bad ? 'alert-triangle' : 'current-location'} />${note.text}</p>` : html`<p class="quiet">${t('map.hint')}</p>`}
-      <button type="button" class="btn" onClick=${here} disabled=${looking}><${Icon} name=${looking ? 'loader-2' : 'current-location'} />${looking ? t('map.looking') : t('map.here')}</button>
+      ${note ? html`<p class=${note.bad ? 'field-error' : 'quiet'} role="status"><${Icon} name=${note.bad ? 'alert-triangle' : 'current-location'} />${note.text}</p>` : html`<p class="quiet">${say(row, 'map.hint')}</p>`}
+      <button type="button" class="btn" onClick=${here} disabled=${looking}><${Icon} name=${looking ? 'loader-2' : 'current-location'} />${looking ? t('map.looking') : say(row, 'map.here')}</button>
       <${Field} label=${t('map.paste')}><input type="text" dir="ltr" autocomplete="off" placeholder="33.31, 44.36" onInput=${paste} /><//>
       <div class="pair">
         ${shop.geo && html`<button type="button" class="btn danger" disabled=${busy} onClick=${() => save(null, t('map.removed'))}><${Icon} name="trash" />${t('map.remove')}</button>`}

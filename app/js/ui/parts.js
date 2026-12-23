@@ -17,19 +17,33 @@ export const Icon = ({ name, flip }) => html`<svg class=${flip ? 'icon flip' : '
 export const IconButton = ({ icon, label, flip, class: extra = '', ...rest }) => html`
   <button type="button" class=${`icon-btn ${extra}`} aria-label=${label} title=${label} ...${rest}><${Icon} name=${icon} flip=${flip} /></button>`;
 
-/** A dialog that slides up from the bottom on a phone and sits in the middle of a laptop screen. */
-export function Sheet({ title, onClose, children, foot, class: extra = '' }) {
+/**
+ * Opens a dialog with its screen and closes it with it. A phone's Back button may also close a dialog
+ * by itself, without asking first. The screen then follows, or its button would do nothing afterwards.
+ */
+export function useModal(onClose) {
   const ref = useRef();
+  const leaving = useRef(false);
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
     if (!dialog.querySelector('[autofocus]')) dialog.focus();
-    return () => dialog.close();
+    return () => { leaving.current = true; dialog.close(); };
   }, []);
+  return {
+    ref,
+    // Leaving the camera or the photo picker without a photo is a `cancel` too, but not of the dialog.
+    onCancel: (event) => { if (event.target !== ref.current) return; event.preventDefault(); onClose(); },
+    onClose: () => { if (!leaving.current) onClose(); },
+  };
+}
+
+/** A dialog that slides up from the bottom on a phone and sits in the middle of a laptop screen. */
+export function Sheet({ title, onClose, children, foot, class: extra = '' }) {
+  const modal = useModal(onClose);
   // A finger that slips off a form must not throw away what was typed in it.
-  const outside = (event) => { if (event.target === ref.current && !foot) onClose(); };
-  return html`<dialog ref=${ref} class=${`sheet ${extra}`} aria-label=${title} tabindex="-1"
-    onCancel=${(event) => { event.preventDefault(); onClose(); }} onClick=${outside}>
+  const outside = (event) => { if (event.target === modal.ref.current && !foot) onClose(); };
+  return html`<dialog ...${modal} class=${`sheet ${extra}`} aria-label=${title} tabindex="-1" onClick=${outside}>
     <div class="sheet-box">
       <header class="sheet-head"><h2>${title}</h2><${IconButton} icon="x" label=${t('close')} onClick=${onClose} /></header>
       <div class="sheet-body">${children}</div>

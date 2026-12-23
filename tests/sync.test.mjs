@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store } from '../app/js/store.js';
-import { GitHub, PER_PAGE } from '../app/js/github.js';
+import { GitHub, PER_PAGE, timeLimit } from '../app/js/github.js';
 import { syncOnce, readVersion, loadFullPhoto } from '../app/js/sync.js';
 import { serialize, parse, merge3, blobSha, stable } from '../app/js/records.js';
 import { MockGitHub } from '../tools/mock-github.mjs';
@@ -351,6 +351,24 @@ test('keys: wrong, read-only, missing repository and public repository are told 
   hub.createRepo('me/open', { private: false });
   gh.repo = 'open';
   await assert.rejects(gh.check(), { kind: 'public' });
+});
+
+test('a phone too old to time its requests by itself can be activated and saves', async (t) => {
+  const { timeout } = AbortSignal;
+  AbortSignal.timeout = undefined;
+  t.after(() => { AbortSignal.timeout = timeout; });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { hub, device } = world();
+  const phone = await device('old phone');
+  await phone.gh.check();
+  await phone.store.save([shop('a')]);
+  await phone.sync();
+  assert.equal(phone.store.pending, 0);
+  assert.match(hub.files(REPO)['data/shops.json'], /"id": ?"a"/);
+  const signal = timeLimit(1000);
+  assert.equal(signal.aborted, false);
+  t.mock.timers.tick(1000);
+  assert.equal(signal.aborted, true);
 });
 
 test('two windows on one device do not overwrite each other', async () => {
