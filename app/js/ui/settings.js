@@ -107,9 +107,10 @@ function Bin() {
   const [busy, run] = useBusy();
   const about = {
     shop: (r) => ['building-store', r.name, r.area],
+    place: (r) => ['home-dollar', r.name, r.area],
     tenancy: (r) => ['user', r.name, store.get('shop', r.shopId)?.name],
-    payment: (r) => { const tenancy = store.get('tenancy', r.tenancyId); return ['coins', amount(r.amount, r.currency ?? (tenancy ? firstCurrency(tenancy) : 'IQD')), `${tenancy?.name ?? ''} ${dateLabel(r.date)}`]; },
-    photo: (r) => ['photo', store.get('shop', r.shopId)?.name ?? '', null, store.thumbs.get(r.id)?.thumb],
+    payment: (r) => { const tenancy = store.get('tenancy', r.tenancyId) ?? store.get('place', r.tenancyId); return ['coins', amount(r.amount, r.currency ?? (tenancy ? firstCurrency(tenancy) : 'IQD')), `${tenancy?.name ?? ''} ${dateLabel(r.date)}`]; },
+    photo: (r) => ['photo', (store.get('shop', r.shopId) ?? store.get('place', r.shopId))?.name ?? '', null, store.thumbs.get(r.id)?.thumb],
   };
   const items = Object.keys(about).flatMap((type) => store.all(type, { deleted: true }).map((rec) => ({ type, rec }))).sort((a, b) => b.rec.deletedAt - a.rec.deletedAt).slice(0, 200);
   const restore = async ({ type, rec }) => { await store.restore(type, rec.id); toast(t('bin.restored')); };

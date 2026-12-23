@@ -9,13 +9,14 @@ import { newId } from '../records.js';
 import { isDate, monthOf } from '../dates.js';
 import { parseAmount, grouped } from '../format.js';
 import { back } from '../router.js';
-import { t, amount as money, monthLabel } from '../i18n.js';
+import { t, say, amount as money, monthLabel } from '../i18n.js';
 
-function outcome(tenancy, payments, today) {
+function outcome(row, payments, today) {
+  const { tenancy } = row;
   const book = ledger(tenancy, payments, today);
-  if (book.owed) return { tone: 'late', icon: 'coins', text: t('pay.owes', { amount: money(book.owed, tenancy.currency) }) };
+  if (book.owed) return { tone: 'late', icon: 'coins', text: say(row, 'pay.owes', { amount: money(book.owed, tenancy.currency) }) };
   if (book.paidUntil && book.paidUntil >= monthOf(today)) return { tone: 'paid', icon: 'checks', text: t('pay.until', { month: monthLabel(book.paidUntil) }) };
-  return { tone: 'paid', icon: 'check', text: t('pay.clear') };
+  return { tone: 'paid', icon: 'check', text: say(row, 'pay.clear') };
 }
 
 export function PaySheet({ row, paymentId }) {
@@ -71,12 +72,12 @@ export function PaySheet({ row, paymentId }) {
     close();
     toast(t('pay.deleted'), () => store.restore('payment', old.id));
   });
-  const result = outcome(tenancy, value ? [...others, { amount: value, currency: settles }] : others, today);
+  const result = outcome(row, value ? [...others, { amount: value, currency: settles }] : others, today);
 
   return html`<${Sheet} title=${old ? t('pay.editTitle') : t('pay.title')} onClose=${close} class="pay" foot=${html`
       ${old && html`<button type="button" class="btn danger" onClick=${remove} disabled=${busy}><${Icon} name="trash" />${t('delete')}</button>`}
       <button type="button" class="btn primary grow" onClick=${save} disabled=${busy}><${Icon} name="check" />${t('pay.save')}</button>`}>
-    <p class="pay-who">${tenancy.name}<small>${shop.name}</small></p>
+    <p class="pay-who">${tenancy.name || shop.name}${tenancy.name && html`<small>${shop.name}</small>`}</p>
     <div class="pay-amount"><${AmountInput} value=${amount} currency=${paidIn} onSwap=${swap} onValue=${(n) => { setError(null); setAmount(n); }}
       aria-label=${t('form.needAmount')} inputmode="none" placeholder="0" autofocus onKeyDown=${(event) => { if (event.key === 'Enter') save(); }} /></div>
     ${swapped && html`<${RateField} rate=${rate} />`}

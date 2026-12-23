@@ -375,3 +375,38 @@ test('file format: stable text, real Git names, safe merging', async () => {
   const merged = merge3({ a: 1, b: 1, c: 1, updatedAt: 1 }, { a: 2, b: 1, updatedAt: 5 }, { a: 1, b: 3, c: 1, updatedAt: 4 });
   assert.deepEqual(merged, { a: 2, b: 3, c: undefined, updatedAt: 5 });
 });
+
+test('a place the owner rents: saved in its own file, and an update never writes over what it could not read before', async () => {
+  const { hub, device } = world();
+  const phone = await device('phone'), laptop = await device('laptop');
+  await phone.store.save([shop('s1')]);
+  await phone.sync();
+  await laptop.sync();
+  await phone.store.save([{ type: 'place', id: 'one', patch: { name: 'warehouse' } }, { type: 'payment', id: 'p1', patch: { tenancyId: 'one', amount: 5 } }]);
+  await phone.sync();
+  assert.match(hub.files(REPO)['data/places.json'], /warehouse/);
+  await laptop.sync();
+  // The laptop as the older version left it: the newest save is known, and the places in it were passed over.
+  const { kinds, ...remote } = await laptop.store.readMeta('remote');
+  delete remote.files['data/places.json'];
+  await laptop.store.setMeta('remote', remote);
+  await laptop.store.db.tx(['rows'], 'readwrite', async (use) => { use('rows').delete('place:one'); });
+  await laptop.store.reload();
+  assert.equal(laptop.store.all('place').length, 0);
+  await laptop.store.save([{ type: 'place', id: 'two', patch: { name: 'land' } }]);
+  await laptop.sync();
+  assert.deepEqual(laptop.store.all('place').map((p) => p.name).sort(), ['land', 'warehouse']);
+  assert.match(hub.files(REPO)['data/places.json'], /warehouse/);
+  await phone.sync();
+  assert.equal(phone.store.all('place').length, 2);
+});
+
+test('emptying the bin takes a rented place and its payments, and nothing else', async () => {
+  const { device } = world();
+  const { store, sync } = await device('phone');
+  await store.save([shop('s1'), payment('keep', 1), { type: 'place', id: 'x', patch: { name: 'x' } }, { type: 'payment', id: 'gone', patch: { tenancyId: 'x', amount: 2 } }]);
+  await store.remove('place', 'x');
+  await store.emptyBin();
+  await sync();
+  assert.deepEqual([store.all('place').length, store.all('payment').map((p) => p.id), names(store)], [0, ['keep'], ['s1']]);
+});

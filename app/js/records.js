@@ -1,6 +1,8 @@
 // How records are written to GitHub, and how two devices' changes to one record are joined.
 
-const FILE_TYPES = { shops: 'shop', tenants: 'tenancy', payments: 'payment', photos: 'photo', settings: 'setting' };
+// A `place` is somewhere the owner is the tenant: the shop and its rent in one record, in a file of its
+// own. A version of the app from before it existed does not read that file, and leaves it as it is.
+const FILE_TYPES = { shops: 'shop', tenants: 'tenancy', payments: 'payment', photos: 'photo', settings: 'setting', places: 'place' };
 
 /** Payments get one file per year they were entered, so saving one never re-sends old years. */
 export function fileOf(type, rec) {
@@ -8,6 +10,9 @@ export function fileOf(type, rec) {
   const name = Object.keys(FILE_TYPES).find((k) => FILE_TYPES[k] === type);
   return `data/${name}.json`;
 }
+
+/** Grows with every new kind of file. A device that updates the app then looks again for files it could not read before. */
+export const KINDS = Object.keys(FILE_TYPES).length;
 
 export const typeOfFile = (path) => FILE_TYPES[path.match(/^data\/([a-z]+)(?:-\d{4})?\.json$/)?.[1]] ?? null;
 

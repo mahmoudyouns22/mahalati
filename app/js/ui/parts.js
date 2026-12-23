@@ -23,11 +23,13 @@ export function Sheet({ title, onClose, children, foot, class: extra = '' }) {
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
+    if (!dialog.querySelector('[autofocus]')) dialog.focus();
     return () => dialog.close();
   }, []);
-  const outside = (event) => { if (event.target === ref.current) onClose(); };
-  return html`<dialog ref=${ref} class=${`sheet ${extra}`} aria-label=${title}
-    onCancel=${(event) => { event.preventDefault(); onClose(); }} onPointerDown=${outside}>
+  // A finger that slips off a form must not throw away what was typed in it.
+  const outside = (event) => { if (event.target === ref.current && !foot) onClose(); };
+  return html`<dialog ref=${ref} class=${`sheet ${extra}`} aria-label=${title} tabindex="-1"
+    onCancel=${(event) => { event.preventDefault(); onClose(); }} onClick=${outside}>
     <div class="sheet-box">
       <header class="sheet-head"><h2>${title}</h2><${IconButton} icon="x" label=${t('close')} onClick=${onClose} /></header>
       <div class="sheet-body">${children}</div>
@@ -124,7 +126,7 @@ export function Toasts() {
     return () => clearTimeout(timer);
   }, [item]);
   return html`<div ref=${ref} class="toast" popover="manual" role="status" hidden=${!item}>
-    ${item && html`<span>${item.text}</span>${item.action && html`<button type="button" onClick=${() => { setItem(null); item.action(); }}>${item.label ?? t('undo')}</button>`}`}
+    ${item && html`<span>${item.text}</span>${item.action && html`<button type="button" onClick=${() => { setItem(null); item.action(); }}>${item.label ?? t('undo')}</button>`}${item.label && html`<${IconButton} icon="x" label=${t('close')} onClick=${() => setItem(null)} />`}`}
   </div>`;
 }
 

@@ -28,6 +28,11 @@ export function setLang(id) {
 const fill = (text, vars) => (vars ? text.replace(/\{(\w+)\}/g, (all, key) => vars[key] ?? all) : text);
 
 export const t = (key, vars, id = current) => fill(WORDS[id][key], vars);
+/** The same sentence, turned round where the owner is the one who pays. */
+export function say(row, key, vars) {
+  const own = `mine.${key.replace(/\.(.)/, (all, letter) => letter.toUpperCase())}`;
+  return t(row?.renting && WORDS[current][own] ? own : key, vars);
+}
 export const count = (n, unit, id = current) => WORDS[id].count(n, unit);
 export const defaultMessage = (id) => WORDS[id].message;
 export const partNames = (id) => WORDS[id].parts;

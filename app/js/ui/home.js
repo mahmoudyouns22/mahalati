@@ -12,10 +12,10 @@ import { inView, joinTotals } from '../rate.js';
 import { rentFor } from '../accounts.js';
 import { grouped } from '../format.js';
 import { monthOf } from '../dates.js';
-import { t, amount, currencyName, monthLabel } from '../i18n.js';
+import { t, say, amount, currencyName, monthLabel } from '../i18n.js';
 
 /** This month's rent split by shop, in the currency it is shown in: the paid ones first, then the part-paid. */
-function sharesOf(rows, today, view) {
+export function sharesOf(rows, today, view) {
   const month = monthOf(today);
   const shares = new Map();
   for (const row of rows) for (const { tenancy, book } of [...(row.tenancy ? [row] : []), ...row.past]) {
@@ -33,26 +33,27 @@ function sharesOf(rows, today, view) {
 const Bar = ({ shares }) => html`<span class="shares" aria-hidden="true">${shares.map((s) => html`
   <i key=${s.id} style=${{ flexGrow: s.rent, '--done': `${s.paid * 100}%` }}></i>`)}</span>`;
 
-function Total({ total, shares }) {
+export function Total({ total, shares, renting }) {
+  const row = { renting };
   const { currency, expected, received, older } = total;
   const left = Math.round(expected - received);
   return html`<div class="total">
     <p class="total-big"><b>${grouped(received)}</b> ${currencyName(currency)}</p>
-    <p class="total-of"><span>${expected ? t('home.received', { amount: amount(expected, currency) }) : t('home.noRent')}</span>
-      ${expected > 0 && html`<b>${left ? t('home.left', { amount: grouped(left) }) : t('home.allIn')}</b>`}</p>
+    <p class="total-of"><span>${expected ? say(row, 'home.received', { amount: amount(expected, currency) }) : t('home.noRent')}</span>
+      ${expected > 0 && html`<b>${left ? t('home.left', { amount: grouped(left) }) : say(row, 'home.allIn')}</b>`}</p>
     ${shares && html`<${Bar} shares=${shares} />`}
-    ${older > 0 && html`<a class="older" href="#/late"><${Icon} name="alert-triangle" />${t('home.older', { amount: amount(older, currency) })}<${Icon} name="chevron-right" flip /></a>`}
+    ${older > 0 && (renting ? html`<p class="older"><${Icon} name="alert-triangle" />${t('home.older', { amount: amount(older, currency) })}</p>` : html`<a class="older" href="#/late"><${Icon} name="alert-triangle" />${t('home.older', { amount: amount(older, currency) })}<${Icon} name="chevron-right" flip /></a>`)}
   </div>`;
 }
 
-function Row({ row, today, view }) {
+export function Row({ row, today, view }) {
   const { shop, tenancy, book } = row;
   const status = statusOf({ ...row, today, view }, true);
   const [rent, currency] = inView(tenancy ? rentFor(tenancy, monthOf(today)) : shop.price ?? 0, tenancy?.currency ?? shop.currency, view);
   const [owed, owedIn] = book ? inView(book.owed, tenancy.currency, view) : [0];
   return html`<li><a class="row" href=${`#/shop/${shop.id}`} data-shop=${shop.id}>
     <${Thumb} row=${row} />
-    <span class="row-shop"><b>${shop.name}</b>${tenancy && html`<small class="narrow">${tenancy.name}</small>`}${shop.area && html`<small class=${tenancy ? 'wide' : ''}>${shop.area}</small>`}</span>
+    <span class="row-shop"><b>${shop.name}</b>${tenancy?.name && html`<small class="narrow">${tenancy.name}</small>`}${shop.area && html`<small class=${tenancy?.name ? 'wide' : ''}>${shop.area}</small>`}</span>
     <span class="row-tenant wide">${tenancy ? html`<span>${tenancy.name}</span>${tenancy.phone && html`<small dir="ltr">${tenancy.phone}</small>`}` : html`<small>${t('st.vacant')}</small>`}</span>
     <span class="row-rent wide">${rent > 0 && html`${grouped(rent)} <small>${currencyName(currency)}</small>`}</span>
     <${Year} book=${book} today=${today} />

@@ -7,19 +7,20 @@ import { SaveButton } from './save-button.js';
 import { PhotoStrip } from './photo-strip.js';
 import { MiniMap } from './map.js';
 import { go, back, replace } from '../router.js';
+import { typesOf, listOf } from '../model.js';
 import { rentFor, dueDate, firstCurrency } from '../accounts.js';
 import { OTHER, convert } from '../rate.js';
 import { addMonths, monthOf, monthNumber, yearOf } from '../dates.js';
 import { grouped } from '../format.js';
 import { directionsLink } from '../geo.js';
 import { waLink, reminderText } from '../whatsapp.js';
-import { t, amount, currencyName, monthLabel, dateLabel, spanLabel } from '../i18n.js';
+import { t, say, amount, currencyName, monthLabel, dateLabel, spanLabel } from '../i18n.js';
 
 /** Opens the chat with the right words already in it, and remembers when the reminder went out. */
 export function useReminder(row) {
   const { store } = useApp();
   const { tenancy, book } = row;
-  const owes = book.owed > 0;
+  const owes = book.owed > 0 && !row.renting; // nobody is reminded of the owner's own rent
   return {
     href: waLink(tenancy.phone, owes ? reminderText(store, row) : ''),
     onClick: () => { if (owes) store.save([{ type: 'tenancy', id: tenancy.id, patch: { remindedAt: Date.now() } }]); },
@@ -143,18 +144,22 @@ export function Shop({ id }) {
   if (!row) {
     return html`<main id="main" class="page"><header class="page-head"><${IconButton} icon="arrow-left" flip label=${t('back')} onClick=${() => back('/')} /><h1>${t('shop.gone')}</h1></header></main>`;
   }
-  const { shop, tenancy, book } = row;
+  const { shop, tenancy, book, renting } = row;
+  const home = listOf(row);
+  const left = renting && tenancy.leftOn;
   const rent = tenancy && rentFor(tenancy, monthOf(today));
   const remove = async () => {
-    await store.remove('shop', id);
-    replace('/');
-    toast(t('shop.deleted'), () => store.restore('shop', id));
+    const type = typesOf(row).shop;
+    await store.remove(type, id);
+    replace(home);
+    toast(say(row, 'shop.deleted'), () => store.restore(type, id));
   };
   const items = [
     { icon: 'pencil', text: t('shop.edit'), onClick: () => go(`/shop/${id}/edit`) },
-    tenancy && { icon: 'coins', text: t('shop.price'), onClick: () => go(`/shop/${id}/price`) },
-    tenancy && { icon: 'door-exit', text: t('shop.leave'), onClick: () => go(`/shop/${id}/leave`) },
-    { icon: 'trash', text: t('shop.delete'), danger: true, onClick: remove },
+    tenancy && !left && { icon: 'coins', text: t('shop.price'), onClick: () => go(`/shop/${id}/price`) },
+    left ? { icon: 'restore', text: t('mine.leaveBack'), onClick: () => store.save([{ type: 'place', id, patch: { endMonth: null, leftOn: null } }]) }
+      : tenancy && { icon: 'door-exit', text: say(row, 'shop.leave'), onClick: () => go(`/shop/${id}/leave`) },
+    { icon: 'trash', text: say(row, 'shop.delete'), danger: true, onClick: remove },
   ].filter(Boolean);
 
   const since = tenancy && [
@@ -168,18 +173,18 @@ export function Shop({ id }) {
 
   return html`<main id="main" class="shop">
     <header class="page-head shop-head">
-      <${IconButton} icon="arrow-left" flip label=${t('back')} onClick=${() => back('/')} />
-      <div class="shop-name"><h1>${shop.name}</h1><p class="quiet">${[shop.type && shop.type !== 'other' && t(`type.${shop.type}`), shop.area].filter(Boolean).join(t('list.comma'))}</p></div>
+      <${IconButton} icon="arrow-left" flip label=${t('back')} onClick=${() => back(home)} />
+      <div class="shop-name"><h1>${shop.name}</h1><p class="quiet">${[renting && tenancy.name && t('mine.tag'), shop.type && shop.type !== 'other' && t(`type.${shop.type}`), shop.area].filter(Boolean).join(t('list.comma'))}</p></div>
       <${SaveButton} /><${Menu} items=${items} />
     </header>
     <div class="shop-cols">
       <div class="shop-main">
         <section class="account card">
           ${tenancy ? html`
-            <div class="who"><h2>${tenancy.name}</h2><${Status} status=${statusOf({ ...row, today }, true)} /></div>
+            <div class="who"><h2>${tenancy.name || t('mine.tag')}</h2><${Status} status=${statusOf({ ...row, today }, true)} /></div>
             <p class=${`owes ${book.owed ? (book.state === 'late' ? 'late' : 'part') : 'paid'}`}>${book.owed
-              ? html`<span>${t('shop.owes')}</span><b>${grouped(book.owed)}</b> ${currencyName(tenancy.currency)}<${Same} n=${book.owed} currency=${tenancy.currency} />`
-              : html`<b class="words">${t('shop.clear')}</b>`}</p>
+              ? html`<span>${say(row, 'shop.owes')}</span><b>${grouped(book.owed)}</b> ${currencyName(tenancy.currency)}<${Same} n=${book.owed} currency=${tenancy.currency} />`
+              : html`<b class="words">${say(row, 'shop.clear')}</b>`}</p>
             ${book.oldDebtLeft > 0 && html`<p class="quiet">${t('shop.oldDebt', { amount: amount(book.oldDebtLeft, tenancy.currency) })}</p>`}
             <${Actions} row=${row} />`
           : html`

@@ -5,6 +5,7 @@ import { Icon, IconButton, Sheet, Field, useApp, useBusy, toast } from './parts.
 import { Status, statusOf, typeIcon } from './shop-bits.js';
 import { icons } from './icons.js';
 import { place, readPlace, directionsLink } from '../geo.js';
+import { typesOf } from '../model.js';
 import { back } from '../router.js';
 import { t, lang } from '../i18n.js';
 
@@ -106,14 +107,18 @@ function pinElement(row, store, today) {
   return spot;
 }
 
+/** Under a place's name: who rents it, or that the owner of the app does. */
+const whose = (row) => (row.renting ? t('mine.tag') : row.tenancy?.name ?? t('st.vacant'));
+
 export function MapPage({ sheet }) {
   const { model, store, today, view } = useApp();
   const box = useRef();
   const fitted = useRef(false);
   const [map, failed] = useMap(box, IRAQ);
   const [chosen, setChosen] = useState(null);
-  const placed = model.rows.filter((r) => r.shop.geo);
-  const missing = model.rows.filter((r) => !r.shop.geo);
+  const everywhere = [...model.rows, ...model.renting];
+  const placed = everywhere.filter((r) => r.shop.geo);
+  const missing = everywhere.filter((r) => !r.shop.geo);
 
   useEffect(() => {
     if (!map) return undefined;
@@ -146,13 +151,13 @@ export function MapPage({ sheet }) {
     ${failed ? html`<p class="map-note"><${Icon} name="cloud-off" />${t('map.offline')}</p>`
       : !placed.length && html`<div class="map-note"><b>${t('map.none')}</b><p>${t('map.noneBody')}</p></div>`}
     ${row && html`<section class="map-card">
-      <div><b>${row.shop.name}</b><p class="quiet">${row.tenancy?.name ?? t('st.vacant')}</p><${Status} status=${statusOf({ ...row, today, view })} /></div>
+      <div><b>${row.shop.name}</b><p class="quiet">${whose(row)}</p><${Status} status=${statusOf({ ...row, today, view })} /></div>
       <div class="pair"><a class="btn primary" href=${`#/shop/${row.shop.id}`}>${t('map.open')}</a>
       <a class="btn" href=${directionsLink(row.shop.geo)} target="_blank" rel="noopener"><${Icon} name="navigation" />${t('map.go')}</a></div>
     </section>`}
     ${sheet === 'missing' && html`<${Sheet} title=${t('map.missing', { n: missing.length })} onClose=${() => back('/map')}>
-      <ul class="list">${missing.map(({ shop, tenancy }) => html`<li key=${shop.id}><a class="line" href=${`#/shop/${shop.id}/place`}>
-        <span class="line-text"><b>${shop.name}</b><small>${tenancy?.name ?? t('st.vacant')}</small></span><span class="line-end"><${Icon} name="map-pin-plus" /></span></a></li>`)}</ul>
+      <ul class="list">${missing.map((row) => [row.shop, whose(row)]).map(([shop, who]) => html`<li key=${shop.id}><a class="line" href=${`#/shop/${shop.id}/place`}>
+        <span class="line-text"><b>${shop.name}</b><small>${who}</small></span><span class="line-end"><${Icon} name="map-pin-plus" /></span></a></li>`)}</ul>
     <//>`}
   </main>`;
 }
@@ -175,9 +180,10 @@ export function MiniMap({ row }) {
 export function PlacePicker({ row }) {
   const { store, model } = useApp();
   const { shop } = row;
+  const type = typesOf(row).shop;
   const dialog = useRef();
   const box = useRef();
-  const neighbour = model.rows.find((r) => r.shop.geo)?.shop.geo;
+  const neighbour = [...model.rows, ...model.renting].find((r) => r.shop.geo)?.shop.geo;
   const start = shop.geo ?? neighbour;
   const [map, failed] = useMap(box, start ? { center: [start.lng, start.lat], zoom: shop.geo ? 17 : 13 } : IRAQ);
   const [spot, setSpot] = useState(shop.geo ?? null);
@@ -211,9 +217,9 @@ export function PlacePicker({ row }) {
   };
   const save = (geo, text) => run(async () => {
     const before = shop.geo ?? null;
-    await store.save([{ type: 'shop', id: shop.id, patch: { geo } }]);
+    await store.save([{ type, id: shop.id, patch: { geo } }]);
     close();
-    toast(text, geo ? undefined : () => store.save([{ type: 'shop', id: shop.id, patch: { geo: before } }]));
+    toast(text, geo ? undefined : () => store.save([{ type, id: shop.id, patch: { geo: before } }]));
   });
 
   return html`<dialog ref=${dialog} class="place" aria-label=${t('shop.place')} onCancel=${(event) => { event.preventDefault(); close(); }}>

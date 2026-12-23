@@ -2,7 +2,7 @@
 // Records go first because they are small and matter most. Photos follow in their own saves.
 
 import { GitHubError } from './github.js';
-import { fileOf, typeOfFile, serialize, parse, blobSha } from './records.js';
+import { KINDS, fileOf, typeOfFile, serialize, parse, blobSha } from './records.js';
 
 const NOTHING = { commit: null, tree: null, files: {}, control: null, seen: [] };
 const TRIES = 6;
@@ -18,10 +18,14 @@ async function dataFiles(gh, root) {
 
 async function pull(store, gh) {
   const known = (await store.readMeta('remote')) ?? NOTHING;
-  const commit = await gh.head();
+  const head = await gh.head();
+  // After an update that knows a new kind of file, the same save is read once more: writing that file
+  // without having read it would leave out what other devices put in it.
+  const again = known.commit && known.kinds !== KINDS;
+  const commit = again && known.seen.includes(head) ? known.commit : head;
   // GitHub can briefly answer with a save this device has already moved past. Going back to it
   // would undo newer records here for a moment, so it is ignored.
-  if (commit === known.commit || known.seen.includes(commit)) return known;
+  if (!again && (commit === known.commit || known.seen.includes(commit))) return known;
 
   const tree = await gh.treeOf(commit);
   const root = await gh.list(tree);
@@ -38,7 +42,7 @@ async function pull(store, gh) {
     if (control) try { subscription = JSON.parse(await gh.blobText(control)); } catch (error) { if (error instanceof GitHubError) throw error; }
   }
 
-  const remote = { commit, tree, files, control, seen: after(known) };
+  const remote = { commit, tree, files, control, kinds: KINDS, seen: after(known) };
   await store.applyRemote({ files: loaded, removed: Object.keys(known.files).filter((p) => !files[p]), remote, subscription });
   return remote;
 }
@@ -63,7 +67,8 @@ async function retrying(work) {
 
 function describe(rows, device) {
   const counts = {};
-  for (const row of rows) if (row.dirty) counts[row.type] = (counts[row.type] ?? 0) + 1;
+  // A device with an older version has no word for a place, so it is counted as a shop.
+  for (const { dirty, type } of rows) if (dirty) { const unit = type === 'place' ? 'shop' : type; counts[unit] = (counts[unit] ?? 0) + 1; }
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return `حفظ من ${device} (${total})\n\n${JSON.stringify({ device, counts })}`;
 }

@@ -6,7 +6,7 @@ import { addPhotos } from '../photos.js';
 import { loadFullPhoto } from '../sync.js';
 import { back } from '../router.js';
 import { isoDate } from '../dates.js';
-import { t, dateLabel } from '../i18n.js';
+import { t, say, dateLabel } from '../i18n.js';
 
 const SHOWN = 9;
 
@@ -28,16 +28,16 @@ export function PhotoStrip({ row }) {
   };
   const shown = photos.slice(0, SHOWN);
   const more = photos.length - shown.length;
-  return html`<section class="photos card" aria-label=${t('shop.photos')}>
+  return html`<section class="photos card" aria-label=${say(row, 'shop.photos')}>
     ${photos.length > 0 && html`<ul class="strip">
       ${shown.map((p, i) => html`<li key=${p.id}><a href=${`#/shop/${shop.id}/photo/${p.id}`} aria-label=${t('photo.of', { n: i + 1, total: photos.length })}>
         ${i ? html`<img src=${store.thumbs.get(p.id)?.thumb} alt="" loading="lazy" />` : html`<${Cover} photo=${p} />`}
         ${more > 0 && i === SHOWN - 1 && html`<b dir="ltr">+${more}</b>`}</a></li>`)}
     </ul>`}
     ${!photos.length && html`<label class="photo-empty" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${pick} disabled=${busy} />
-      <${Icon} name=${busy ? 'loader-2' : 'camera'} /><span>${busy ? t('photo.adding') : t('shop.noPhotos')}</span></label>`}
+      <${Icon} name=${busy ? 'loader-2' : 'camera'} /><span>${busy ? t('photo.adding') : say(row, 'shop.noPhotos')}</span></label>`}
     <div class="photos-add">
-      <p><b>${t('shop.photos')}</b>${photos.length ? html` <small>${photos.length}</small>` : ''}</p>
+      <p><b>${say(row, 'shop.photos')}</b>${photos.length ? html` <small>${photos.length}</small>` : ''}</p>
       <label class="btn slim touch-only" aria-busy=${busy}><input class="sr" type="file" accept="image/*" capture="environment" onChange=${pick} disabled=${busy} />
         <${Icon} name=${busy ? 'loader-2' : 'camera'} />${busy ? t('photo.adding') : t('photo.camera')}</label>
       <label class="btn slim" aria-busy=${busy}><input class="sr" type="file" accept="image/*" multiple onChange=${pick} disabled=${busy} />

@@ -7,6 +7,8 @@ import ar from '../app/js/lang/ar.js';
 import ckb from '../app/js/lang/ckb.js';
 import en from '../app/js/lang/en.js';
 import { dateLabel, monthLabel, spanLabel, periodText, when } from '../app/js/i18n.js';
+import { TYPES } from '../app/js/ui/shop-bits.js';
+import { icons } from '../app/js/ui/icons.js';
 import { isoDate } from '../app/js/dates.js';
 
 const all = { ar, ckb, en };
@@ -77,4 +79,12 @@ test('the code asks only for sentences that exist, and none is left unused', () 
   const open = [...code.matchAll(/`([a-z]+)\.\$\{/g)].map((m) => `${m[1]}.`);
   const unused = [...known].filter((k) => k !== 'message' && !used.has(k) && !open.some((prefix) => k.startsWith(prefix)));
   assert.deepEqual(unused, []);
+});
+
+test('every kind of place has a name and a sign, and every sentence turned round has its first version', () => {
+  const kinds = Object.keys(TYPES).sort();
+  assert.deepEqual(keys(ar).filter((k) => k.startsWith('type.')).map((k) => k.slice(5)).sort(), kinds);
+  for (const kind of kinds) assert.ok(icons[TYPES[kind]], kind);
+  const turned = ['home.received', 'home.allIn', 'form.name', 'form.tenant', 'form.owed', 'form.calcOwes', 'form.calcClear', 'shop.owes', 'shop.clear', 'shop.leave', 'shop.delete', 'shop.deleted', 'pay.owes', 'pay.clear', 'price.debt', 'leave.title', 'leave.last', 'leave.note', 'leave.done'];
+  for (const key of turned) assert.equal(holes(ar[`mine.${key.replace(/\.(.)/, (all, c) => c.toUpperCase())}`]), holes(ar[key]), key);
 });

@@ -38,10 +38,18 @@ const NAMES = {
   ],
 };
 
+// Places the owner rents from others: type, rent, rent day, months rented, months paid.
+const PLACES = [['warehouse', 350000, 1, 10, 9], ['land', 200000, 5, 6, 6]];
+const RENTED = {
+  ar: [['مخزن البضاعة', 'جميلة', 'أبو كرار'], ['أرض الكراج', 'الدورة', 'أم زينب']],
+  ckb: [['کۆگای کەلوپەل', 'جەمیلە', 'ئەبو کەڕار'], ['زەوی گەراج', 'دۆرە', 'ئوم زەینەب']],
+  en: [['Goods warehouse', 'Jamila', 'Abu Karrar'], ['Garage land', 'Dora', 'Umm Zainab']],
+};
+
 export async function fillDemo(store, language) {
   const today = isoDate();
   const month = monthOf(today);
-  const old = ['shop', 'tenancy', 'payment', 'photo', 'setting'].flatMap((type) => [...store.all(type), ...store.all(type, { deleted: true })].map((r) => r.id));
+  const old = ['shop', 'tenancy', 'payment', 'photo', 'setting', 'place'].flatMap((type) => [...store.all(type), ...store.all(type, { deleted: true })].map((r) => r.id));
   if (old.length) await store.clear();
 
   const changes = [];
@@ -65,6 +73,12 @@ export async function fillDemo(store, language) {
   const left = addMonths(month, -2);
   add('tenancy', 'tenant-9', { shopId: 'shop-9', name: NAMES[language][9][2], phone: '07700000010', lang: language, startDate: dateInMonth(addMonths(left, -5), 1), dueDay: 1, firstMonth: addMonths(left, -5), endMonth: left, leftOn: dateInMonth(left, 28), oldDebt: 0, currency: 'IQD', rents: [{ from: addMonths(left, -5), amount: 275000 }] });
   add('payment', 'paid-left', { tenancyId: 'tenant-9', amount: 275000 * 5, date: dateInMonth(addMonths(left, -1), 1) });
+  PLACES.forEach(([type, price, dueDay, months, paid], i) => {
+    const [name, area, owner] = RENTED[language][i];
+    const firstMonth = addMonths(month, 1 - months);
+    add('place', `place-${i}`, { name, area, owner, type, phone: `0770000002${i}`, createdAt: 100 + i, startDate: dateInMonth(firstMonth, dueDay), dueDay, firstMonth, oldDebt: 0, price, currency: 'IQD', rents: [{ from: firstMonth, amount: price }] });
+    add('payment', `sent-${i}`, { tenancyId: `place-${i}`, amount: price * paid, date: dateInMonth(addMonths(firstMonth, Math.min(paid, months) - 1), 1) });
+  });
   add('setting', 'rate', { per100: 142000, date: today });
   await store.save(changes);
 }
@@ -82,5 +96,10 @@ export async function translateDemo(store, language) {
     follow(i, 'shop', `shop-${i}`, 'area', 1);
     follow(i, 'tenancy', `tenant-${i}`, 'name', 2, { lang: language });
   }
+  PLACES.forEach((_, i) => ['name', 'area', 'owner'].forEach((field, column) => {
+    const now = store.get('place', `place-${i}`)?.[field];
+    const word = RENTED[language][i][column];
+    if (now !== word && Object.values(RENTED).some((names) => names[i][column] === now)) changes.push({ type: 'place', id: `place-${i}`, patch: { [field]: word } });
+  }));
   if (changes.length) await store.save(changes);
 }

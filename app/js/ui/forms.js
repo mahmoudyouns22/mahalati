@@ -9,16 +9,17 @@ import { convert } from '../rate.js';
 import { newId } from '../records.js';
 import { addMonths, monthOf, dayOf, isDate, dateInMonth } from '../dates.js';
 import { waNumber, latinDigits } from '../format.js';
+import { typesOf } from '../model.js';
 import { go, back, replace } from '../router.js';
-import { t, amount as money, monthLabel, monthDigits, languages, lang } from '../i18n.js';
+import { t, say, amount as money, monthLabel, monthDigits, languages, lang } from '../i18n.js';
 
 const text = (set) => (event) => set(event.target.value);
 
 // The shop's own details
 
-function useShopFields(shop) {
+export function useShopFields(shop) {
   const [name, setName] = useState(shop?.name ?? '');
-  const [type, setType] = useState(shop?.type ?? 'other');
+  const [type, setType] = useState(shop ? shop.type ?? 'other' : 'shop');
   const [area, setArea] = useState(shop?.area ?? '');
   const [notes, setNotes] = useState(shop?.notes ?? '');
   return {
@@ -28,15 +29,25 @@ function useShopFields(shop) {
   };
 }
 
-const ShopFields = ({ f, errors }) => html`
-  <${Field} label=${t('form.name')} error=${errors.name}><input type="text" maxlength="60" value=${f.name} onInput=${text(f.setName)} /><//>
-  <fieldset class="types"><legend class="field-label">${t('form.type')}</legend><div>${Object.entries(TYPES).map(([id, icon]) => html`
-    <label key=${id}><input type="radio" name="type" checked=${f.type === id} onChange=${() => f.setType(id)} /><span><${Icon} name=${icon} />${t(`type.${id}`)}</span></label>`)}</div></fieldset>
+const FEW = 11;
+
+/** The signs to choose a kind from: the common ones, and all of them after one press. */
+function TypePicker({ value, onChange, row }) {
+  const kinds = Object.entries(TYPES);
+  const [all, setAll] = useState(kinds.findIndex(([id]) => id === value) >= FEW);
+  return html`<fieldset class="types"><legend class="field-label">${say(row, 'form.type')}</legend><div>${(all ? kinds : kinds.slice(0, FEW)).map(([id, icon]) => html`
+    <label key=${id}><input type="radio" name="type" checked=${value === id} onChange=${() => onChange(id)} /><span><${Icon} name=${icon} />${t(`type.${id}`)}</span></label>`)}
+    ${!all && html`<button type="button" onClick=${() => setAll(true)}><span><${Icon} name="dots" />${t('form.moreTypes')}</span></button>`}</div></fieldset>`;
+}
+
+export const ShopFields = ({ f, errors, row }) => html`
+  <${TypePicker} value=${f.type} onChange=${f.setType} row=${row} />
+  <${Field} label=${say(row, 'form.name')} error=${errors.name}><input type="text" maxlength="60" value=${f.name} onInput=${text(f.setName)} /><//>
   <${Field} label=${t('form.area')} optional><input type="text" maxlength="60" value=${f.area} onInput=${text(f.setArea)} /><//>`;
 
 // The tenant and how the account starts
 
-function useTenantFields(tenancy, price, currency, today) {
+function useTenantFields(tenancy, price, currency, today, renting = false) {
   const start = tenancy?.startDate ?? today;
   const [name, setName] = useState(tenancy?.name ?? '');
   const [phone, setPhone] = useState(tenancy?.phone ?? '');
@@ -66,7 +77,7 @@ function useTenantFields(tenancy, price, currency, today) {
     setDueDay: (value) => { setDueTouched(true); setDueDay(value); },
     check() {
       const errors = {};
-      if (!name.trim()) errors.tenant = t('form.needTenant');
+      if (!name.trim() && !renting) errors.tenant = t('form.needTenant');
       if (phone.trim() && !waNumber(phone)) errors.phone = t('form.badPhone');
       if (!isDate(startDate)) errors.start = t('form.needDate');
       if (!(day >= 1 && day <= 31)) errors.due = t('form.needDay');
@@ -82,27 +93,28 @@ function useTenantFields(tenancy, price, currency, today) {
       const draft = { startDate, dueDay: day, firstMonth, oldDebt, rents: [{ from: firstMonth, amount: price }] };
       const book = ledger(draft, sum ? [{ amount: sum }] : [], today);
       const total = money(book.months.filter((m) => m.due <= today).reduce((n, m) => n + m.rent, 0), currency);
-      if (book.owed) return t('form.calcOwes', { total, left: money(book.owed, currency) });
+      if (book.owed) return say({ renting }, 'form.calcOwes', { total, left: money(book.owed, currency) });
       if (book.paidUntil > monthOf(today)) return t('form.calcAhead', { month: monthLabel(book.paidUntil) });
-      return t('form.calcClear', { total });
+      return say({ renting }, 'form.calcClear', { total });
     },
   };
 }
 
-const TenantFields = ({ f, errors, today, fresh }) => {
+/** In `row.renting` the person on the other side is the owner of the place, who gets no reminders. */
+const TenantFields = ({ f, errors, fresh, row }) => {
   const sentence = fresh && f.sentence();
   return html`
-    <${Field} label=${t('form.tenant')} error=${errors.tenant}><input type="text" maxlength="60" value=${f.name} onInput=${text(f.setName)} /><//>
-    <${Field} label=${t('form.phone')} optional hint=${t('form.phoneHint')} error=${errors.phone}><input type="tel" dir="ltr" maxlength="20" placeholder="0750 000 0000" value=${f.phone} onInput=${text(f.setPhone)} /><//>
+    <${Field} label=${say(row, 'form.tenant')} optional=${row?.renting} error=${errors.tenant}><input type="text" maxlength="60" value=${f.name} onInput=${text(f.setName)} /><//>
+    <${Field} label=${t('form.phone')} optional hint=${!row?.renting && t('form.phoneHint')} error=${errors.phone}><input type="tel" dir="ltr" maxlength="20" placeholder="0750 000 0000" value=${f.phone} onInput=${text(f.setPhone)} /><//>
     <div class="pair">
       <${Field} label=${t('form.start')} error=${errors.start}><${DateInput} value=${f.startDate} onValue=${f.setStartDate} /><//>
       <${Field} label=${t('form.dueDay')} error=${errors.due}><input type="text" inputmode="numeric" dir="ltr" maxlength="2" value=${f.dueDay} onInput=${text(f.setDueDay)} /><//>
     </div>
     ${fresh && html`
       <${Choice} name="mode" hideLabel label=${t('form.paid')} value=${f.mode} onChange=${f.setMode} options=${[['paid', t('form.byPaid')], ['owed', t('form.byOwed')]]} />
-      <${Field} label=${f.mode === 'paid' ? t('form.paid') : t('form.owed')}><${AmountInput} value=${f.sum} onValue=${f.setSum} currency=${f.currency} placeholder="0" /><//>
+      <${Field} label=${f.mode === 'paid' ? t('form.paid') : say(row, 'form.owed')}><${AmountInput} value=${f.sum} onValue=${f.setSum} currency=${f.currency} placeholder="0" /><//>
       ${sentence && html`<p class="calc" aria-live="polite"><${Icon} name="info-circle" />${sentence}</p>`}`}
-    <${Choice} name="message-lang" label=${t('form.lang')} value=${f.messageLang} onChange=${f.setMessageLang} options=${languages.map((l) => [l.id, l.name])} />`;
+    ${!row?.renting && html`<${Choice} name="message-lang" label=${t('form.lang')} value=${f.messageLang} onChange=${f.setMessageLang} options=${languages.map((l) => [l.id, l.name])} />`}`;
 };
 
 /** The records a new tenant needs: the tenancy, and one payment for whatever was paid before. */
@@ -153,7 +165,7 @@ export function NewShop() {
       <${Choice} name="currency" label=${t('form.currency')} value=${currency} onChange=${setCurrency} options=${CURRENCIES()} />
     </div>
     <${Choice} name="rented" hideLabel label=${t('form.rented')} value=${rented} onChange=${setRented} options=${[['yes', t('form.rented'), 'user'], ['no', t('form.vacant'), 'key']]} />
-    ${rented === 'yes' && html`<${TenantFields} f=${tenant} errors=${errors} today=${today} fresh />`}
+    ${rented === 'yes' && html`<${TenantFields} f=${tenant} errors=${errors} fresh />`}
     <${Field} label=${t('form.notes')} optional><textarea rows="2" maxlength="500" value=${shop.notes} onInput=${text(shop.setNotes)}></textarea><//>
   <//>`;
 }
@@ -188,11 +200,74 @@ export function EditShop({ row }) {
   return html`<${Sheet} title=${t('form.editShop')} onClose=${close} class="tall" foot=${html`<${SaveFoot} onSave=${save} busy=${busy} />`}>
     <${ShopFields} f=${shop} errors=${errors} />
     ${!tenancy && html`<${PriceFields} price=${price} label=${t('form.price')} error=${errors.price} />`}
-    ${tenancy && html`<${TenantFields} f=${tenant} errors=${errors} today=${today} />`}
+    ${tenancy && html`<${TenantFields} f=${tenant} errors=${errors} />`}
     ${tenancy?.oldDebt > 0 && html`<${Field} label=${t('form.owed')}><${AmountInput} value=${debt} onValue=${setDebt} currency=${tenancy.was ?? currency} /><//>`}
     ${tenancy && !tenancy.was && html`<${Choice} name="currency" label=${t('form.currency')} value=${currency} onChange=${setCurrency} options=${CURRENCIES()} />
       ${currency !== tenancy.currency && html`<p class="calc"><${Icon} name="info-circle" />${t('form.relabel')}</p>`}`}
     <${Field} label=${t('form.notes')} optional><textarea rows="2" maxlength="500" value=${shop.notes} onInput=${text(shop.setNotes)}></textarea><//>
+  <//>`;
+}
+
+/** A place the owner rents from somebody else: the same questions, with the account the other way round. */
+const RENTING = { renting: true };
+const ownerPatch = (tenant) => { const { name, lang: _, ...rest } = tenant.patch(); return { ...rest, owner: name || undefined }; };
+
+export function NewPlace() {
+  const { store, today } = useApp();
+  const place = useShopFields();
+  const [price, setPrice] = useState(null);
+  const [currency, setCurrency] = useState('IQD');
+  const owner = useTenantFields(null, price, currency, today, true);
+  const [errors, setErrors] = useState({});
+  const [busy, run] = useBusy();
+  const save = () => run(async () => {
+    if (showErrors(setErrors, { ...place.check(), ...(price ? {} : { price: t('form.needPrice') }), ...owner.check() })) return;
+    const id = newId();
+    const { firstMonth, oldDebt } = owner.opening();
+    await store.save([
+      { type: 'place', id, patch: { ...place.patch(), ...ownerPatch(owner), price, currency, firstMonth, oldDebt, rents: [{ from: firstMonth, amount: price }] } },
+      ...(owner.mode === 'paid' && owner.sum ? [{ type: 'payment', id: newId(), patch: { tenancyId: id, amount: owner.sum, date: today, opening: true } }] : []),
+    ]);
+    replace(`/shop/${id}`);
+    toast(t('form.saved'));
+  });
+  return html`<${Sheet} title=${t('mine.new')} onClose=${() => back('/renting')} class="tall" foot=${html`<${SaveFoot} onSave=${save} busy=${busy} />`}>
+    <${ShopFields} f=${place} errors=${errors} row=${RENTING} />
+    <div class="pair">
+      <${Field} label=${t('form.price')} error=${errors.price}><${AmountInput} value=${price} onValue=${setPrice} currency=${currency} /><//>
+      <${Choice} name="currency" label=${t('form.currency')} value=${currency} onChange=${setCurrency} options=${CURRENCIES()} />
+    </div>
+    <${TenantFields} f=${owner} errors=${errors} row=${RENTING} fresh />
+    <${Field} label=${t('form.notes')} optional><textarea rows="2" maxlength="500" value=${place.notes} onInput=${text(place.setNotes)}></textarea><//>
+  <//>`;
+}
+
+export function EditPlace({ row }) {
+  const { store, today } = useApp();
+  const { tenancy } = row;
+  const place = useShopFields(row.shop);
+  const [currency, setCurrency] = useState(tenancy.currency);
+  const [debt, setDebt] = useState(tenancy.oldDebt || null);
+  const owner = useTenantFields(tenancy, null, currency, today, true);
+  const [errors, setErrors] = useState({});
+  const [busy, run] = useBusy();
+  const close = () => back(`/shop/${row.shop.id}`);
+  const save = () => run(async () => {
+    if (showErrors(setErrors, { ...place.check(), ...owner.check() })) return;
+    const started = !tenancy.oldDebt && owner.startDate !== tenancy.startDate;
+    await store.save([{ type: 'place', id: row.shop.id, patch: {
+      ...place.patch(), ...ownerPatch(owner), currency, ...(tenancy.oldDebt ? { oldDebt: debt ?? 0 } : {}), ...(started ? { firstMonth: monthOf(owner.startDate) } : {}),
+    } }]);
+    close();
+    toast(t('form.saved'));
+  });
+  return html`<${Sheet} title=${t('form.editShop')} onClose=${close} class="tall" foot=${html`<${SaveFoot} onSave=${save} busy=${busy} />`}>
+    <${ShopFields} f=${place} errors=${errors} row=${RENTING} />
+    <${TenantFields} f=${owner} errors=${errors} row=${RENTING} />
+    ${tenancy.oldDebt > 0 && html`<${Field} label=${t('mine.formOwed')}><${AmountInput} value=${debt} onValue=${setDebt} currency=${tenancy.was ?? currency} /><//>`}
+    ${!tenancy.was && html`<${Choice} name="currency" label=${t('form.currency')} value=${currency} onChange=${setCurrency} options=${CURRENCIES()} />
+      ${currency !== tenancy.currency && html`<p class="calc"><${Icon} name="info-circle" />${t('form.relabel')}</p>`}`}
+    <${Field} label=${t('form.notes')} optional><textarea rows="2" maxlength="500" value=${place.notes} onInput=${text(place.setNotes)}></textarea><//>
   <//>`;
 }
 
@@ -216,7 +291,7 @@ export function NewTenant({ row }) {
   });
   return html`<${Sheet} title=${t('form.newTenant')} onClose=${close} class="tall" foot=${html`<${SaveFoot} onSave=${save} busy=${busy} />`}>
     <${PriceFields} price=${price} label=${t('form.price')} error=${errors.price} />
-    <${TenantFields} f=${tenant} errors=${errors} today=${today} fresh />
+    <${TenantFields} f=${tenant} errors=${errors} fresh />
   <//>`;
 }
 
@@ -241,8 +316,8 @@ export function ChangePrice({ row }) {
     if (price.moved && !per100) { setError(t('rate.bad')); return; }
     if (!price.value) { setError(t('form.needPrice')); return; }
     await store.save([
-      { type: 'tenancy', id: tenancy.id, patch: newRent(tenancy, from, price.value, price.currency, per100) },
-      { type: 'shop', id: shop.id, patch: { price: price.value, currency: price.currency } },
+      { type: typesOf(row).tenancy, id: tenancy.id, patch: newRent(tenancy, from, price.value, price.currency, per100) },
+      { type: typesOf(row).shop, id: shop.id, patch: { price: price.value, currency: price.currency } },
       ...(price.moved ? price.rate.changes() : []),
     ]);
     close();
@@ -252,7 +327,7 @@ export function ChangePrice({ row }) {
     <p class="quiet">${t('shop.monthly', { amount: money(now, tenancy.currency) })}</p>
     <${PriceFields} price=${{ ...price, setValue: (n) => { setError(null); price.setValue(n); } }} label=${t('price.new')} error=${error} autofocus />
     <${Field} label=${t('price.from')} hint=${t('price.note')}><${MonthSelect} from=${tenancy.firstMonth} to=${addMonths(next, 11)} value=${from} onChange=${setFrom} /><//>
-    ${price.moved && per100 && book.owed > 0 && html`<p class="calc"><${Icon} name="info-circle" />${t('price.debt', { from: money(book.owed, tenancy.currency), to: money(convert(book.owed, tenancy.currency, price.currency, per100), price.currency) })}</p>`}
+    ${price.moved && per100 && book.owed > 0 && html`<p class="calc"><${Icon} name="info-circle" />${say(row, 'price.debt', { from: money(book.owed, tenancy.currency), to: money(convert(book.owed, tenancy.currency, price.currency, per100), price.currency) })}</p>`}
   <//>`;
 }
 
@@ -263,13 +338,14 @@ export function TenantLeft({ row }) {
   const [last, setLast] = useState(thisMonth > tenancy.firstMonth ? thisMonth : tenancy.firstMonth);
   const [busy, run] = useBusy();
   const id = tenancy.id;
+  const type = typesOf(row).tenancy;
   const save = () => run(async () => {
-    await store.save([{ type: 'tenancy', id, patch: { endMonth: last, leftOn: today } }]);
+    await store.save([{ type, id, patch: { endMonth: last, leftOn: today } }]);
     back(`/shop/${shop.id}`);
-    toast(t('leave.done'), () => store.save([{ type: 'tenancy', id, patch: { endMonth: null, leftOn: null } }]));
+    toast(say(row, 'leave.done'), () => store.save([{ type, id, patch: { endMonth: null, leftOn: null } }]));
   });
-  return html`<${Sheet} title=${t('leave.title')} onClose=${() => back(`/shop/${shop.id}`)} foot=${html`<${SaveFoot} onSave=${save} busy=${busy} label=${t('leave.go')} />`}>
-    <p class="pay-who">${tenancy.name}<small>${shop.name}</small></p>
-    <${Field} label=${t('leave.last')} hint=${t('leave.note')}><${MonthSelect} from=${tenancy.firstMonth} to=${addMonths(thisMonth > tenancy.firstMonth ? thisMonth : tenancy.firstMonth, 2)} value=${last} onChange=${setLast} /><//>
+  return html`<${Sheet} title=${say(row, 'leave.title')} onClose=${() => back(`/shop/${shop.id}`)} foot=${html`<${SaveFoot} onSave=${save} busy=${busy} label=${t('leave.go')} />`}>
+    <p class="pay-who">${tenancy.name || shop.name}${tenancy.name && html`<small>${shop.name}</small>`}</p>
+    <${Field} label=${say(row, 'leave.last')} hint=${say(row, 'leave.note')}><${MonthSelect} from=${tenancy.firstMonth} to=${addMonths(thisMonth > tenancy.firstMonth ? thisMonth : tenancy.firstMonth, 2)} value=${last} onChange=${setLast} /><//>
   <//>`;
 }

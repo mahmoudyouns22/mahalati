@@ -16,7 +16,7 @@ export function onRoute(fn) {
   listener = fn;
   addEventListener('popstate', (event) => {
     depth = event.state?.depth ?? 0;
-    listener({ swiped: event.hasUAVisualTransition });
+    listener();
   });
 }
 
@@ -25,12 +25,12 @@ export function go(to) {
   scrolled.set(depth, scrollY);
   scrolled.delete(depth + 1);
   history.pushState({ depth: ++depth }, '', `#${to}`);
-  listener({});
+  listener();
 }
 
 export function replace(to) {
   history.replaceState({ depth }, '', `#${to}`);
-  listener({});
+  listener();
 }
 
 /** Back to where the person came from, or to `home` if this screen was opened directly. */

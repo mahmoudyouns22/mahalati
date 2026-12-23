@@ -7,6 +7,7 @@ import { readModel } from './model.js';
 import { subscriptionState } from './subscription.js';
 import { isoDate } from './dates.js';
 import { applyTheme } from './theme.js';
+import { watchKeyboard } from './screen.js';
 import { setLang, languages, t } from './i18n.js';
 import { path, onRoute, back, depthNow, scrollAt } from './router.js';
 import { JOIN, readCode, samePlace } from './pairing.js';
@@ -14,9 +15,10 @@ import { App, Icon, Toasts, toast, errorText } from './ui/parts.js';
 import { Home } from './ui/home.js';
 import { Shop, PastTenant } from './ui/shop.js';
 import { PaySheet } from './ui/pay.js';
-import { NewShop, EditShop, NewTenant, ChangePrice, TenantLeft } from './ui/forms.js';
+import { NewShop, NewPlace, EditPlace, EditShop, NewTenant, ChangePrice, TenantLeft } from './ui/forms.js';
 import { PhotoViewer } from './ui/photo-strip.js';
 import { MapPage, PlacePicker } from './ui/map.js';
+import { Renting } from './ui/renting.js';
 import { Late } from './ui/late.js';
 import { Settings } from './ui/settings.js';
 import { RateSheet } from './ui/rate.js';
@@ -28,7 +30,7 @@ function parse(address) {
   const [first, second, third, fourth] = address.split('/').filter(Boolean);
   if (first === 'shop') return { page: 'shop', id: second, sheet: third, arg: fourth };
   if (first === 'new' || first === 'rate') return { page: 'home', sheet: first };
-  if (['map', 'late', 'settings'].includes(first)) return { page: first, sheet: second };
+  if (['renting', 'map', 'late', 'settings'].includes(first)) return { page: first, sheet: second };
   return { page: 'home' };
 }
 
@@ -41,7 +43,7 @@ function ShopSheet({ row, sheet, arg }) {
     case 'pay': return arg ? withPayment && html`<${PaySheet} row=${withPayment} paymentId=${arg} />` : row.tenancy && html`<${PaySheet} row=${row} />`;
     case 'settle': return past && html`<${PaySheet} row=${past} />`;
     case 'past': return past && html`<${PastTenant} row=${past} vacant=${!row.tenancy} />`;
-    case 'edit': return html`<${EditShop} row=${row} />`;
+    case 'edit': return row.renting ? html`<${EditPlace} row=${row} />` : html`<${EditShop} row=${row} />`;
     case 'rent': return !row.tenancy && html`<${NewTenant} row=${row} />`;
     case 'price': return row.tenancy && html`<${ChangePrice} row=${row} />`;
     case 'leave': return row.tenancy && html`<${TenantLeft} row=${row} />`;
@@ -51,35 +53,16 @@ function ShopSheet({ row, sheet, arg }) {
   }
 }
 
-const TABS = [['home', '#/', 'building-store', 'tab.shops'], ['map', '#/map', 'map-2', 'tab.map'], ['late', '#/late', 'clock-exclamation', 'tab.late'], ['settings', '#/settings', 'settings', 'tab.settings']];
+const TABS = [['home', '#/', 'building-store', 'tab.shops'], ['renting', '#/renting', 'home-dollar', 'tab.renting'], ['map', '#/map', 'map-2', 'tab.map'], ['late', '#/late', 'clock-exclamation', 'tab.late'], ['settings', '#/settings', 'settings', 'tab.settings']];
 
-const Tabs = ({ page, late }) => html`<nav class="tabs">
+const Tabs = ({ page, badges }) => html`<nav class="tabs">
   <a class="tabs-brand" href="#/" tabindex="-1" aria-hidden="true"><img src="icons/icon.svg" alt="" width="36" height="36" /><b>${t('app.name')}</b></a>
   ${TABS.map(([id, href, icon, label]) => html`<a key=${id} href=${href} aria-current=${page === id ? 'page' : undefined}>
-    <span class="tab-icon"><${Icon} name=${icon} />${id === 'late' && late > 0 && html`<span class="badge">${late}</span>`}</span><span>${t(label)}</span></a>`)}
+    <span class="tab-icon"><${Icon} name=${icon} />${badges[id] > 0 && html`<span class="badge">${badges[id]}</span>`}</span><span>${t(label)}</span></a>`)}
 </nav>`;
 
 function Broken() {
   return html`<main class="gate"><div class="gate-body"><h1>${t('app.broken')}</h1><a class="btn primary" href="./">${t('app.reload')}</a></div></main>`;
-}
-
-const settled = () => new Promise((done) => { setTimeout(done); });
-const stillness = matchMedia('(prefers-reduced-motion: reduce)');
-
-/** Changes screens. Opening a shop carries its picture from the list to the page, and closing puts it back. */
-function moveBetween(from, to, draw) {
-  if (!document.startViewTransition || stillness.matches) { draw(); return; }
-  const thumbOf = (id) => document.querySelector(`[data-shop="${id}"] .thumb`);
-  let thumb = from.page === 'home' && to.page === 'shop' && thumbOf(to.id);
-  if (thumb) thumb.style.viewTransitionName = 'shop';
-  const move = document.startViewTransition(async () => {
-    draw();
-    await settled();
-    if (from.page !== 'shop' || to.page !== 'home') return;
-    thumb = thumbOf(from.id);
-    if (thumb) thumb.style.viewTransitionName = 'shop';
-  });
-  move.finished.catch(() => {}).then(() => { if (thumb) thumb.style.viewTransitionName = ''; });
 }
 
 function Root({ store, saver, demo, invite }) {
@@ -89,7 +72,6 @@ function Root({ store, saver, demo, invite }) {
   const [today, setToday] = useState(isoDate());
   const [unlocked, setUnlocked] = useState(() => !store.meta.get('pin')); // choosing a code must not lock the one who has just chosen it
   const records = useRef(0);
-  const showing = useRef(route);
 
   useEffect(() => {
     const stops = [
@@ -105,13 +87,7 @@ function Root({ store, saver, demo, invite }) {
       if (leftAt && Date.now() - leftAt > LOCK_AFTER && store.meta.get('pin')) setUnlocked(false);
     };
     document.addEventListener('visibilitychange', onVisible);
-    onRoute(({ swiped }) => {
-      const next = parse(path());
-      const from = showing.current;
-      const draw = () => setRoute(next);
-      showing.current = next;
-      if (swiped) draw(); else moveBetween(from, next, draw);
-    });
+    onRoute(() => setRoute(parse(path())));
     return () => { stops.forEach((stop) => stop()); clearInterval(minute); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
@@ -144,15 +120,17 @@ function Root({ store, saver, demo, invite }) {
     if (!demo && store.meta.get('pin') && !unlocked) return html`<${PinGate} onOpen=${() => setUnlocked(true)} />`;
     if (!demo && !saver.link) return html`<${Activate} invite=${code.current} />`;
     return html`<div class="app">
-      <${Tabs} page=${route.page === 'shop' ? 'home' : route.page} late=${model.late.length} />
+      <${Tabs} page=${route.page !== 'shop' ? route.page : row?.renting ? 'renting' : 'home'} badges=${{ late: model.late.length, renting: model.renting.filter((r) => r.book.overdue > 0).length }} />
       <div class="view">
         ${demo && html`<p class="bar demo"><${Icon} name="info-circle" /><span>${t('demo.bar')}</span><a href=${`./?lang=${language}`}>${t('demo.exit')}</a></p>`}
         ${route.page === 'home' && html`<${Home} fee=${fee} />`}
         ${route.page === 'map' && html`<${MapPage} key=${document.documentElement.dataset.theme + language} sheet=${route.sheet} />`}
+        ${route.page === 'renting' && html`<${Renting} />`}
         ${route.page === 'late' && html`<${Late} />`}
         ${route.page === 'settings' && html`<${Settings} sheet=${route.sheet} />`}
         ${route.page === 'shop' && html`<${Shop} key=${route.id} id=${route.id} />`}
         ${route.page === 'home' && route.sheet === 'new' && html`<${NewShop} />`}
+        ${route.page === 'renting' && route.sheet === 'new' && html`<${NewPlace} />`}
         ${route.page === 'home' && route.sheet === 'rate' && html`<${RateSheet} onClose=${() => back('/')} />`}
         ${row && route.sheet && html`<${ShopSheet} key=${`${route.sheet}/${route.arg}`} row=${row} sheet=${route.sheet} arg=${route.arg} />`}
         ${fee.state === 'ending' && route.page === 'home' && !route.sheet && html`<${EndingNotice} daysLeft=${fee.daysLeft} />`}
@@ -186,6 +164,7 @@ async function renew(invite) {
   else if (link.token !== saver.link.token) await saver.connect(link).then(() => toast(t('con.done')), (problem) => toast(errorText(problem)));
 }
 
+watchKeyboard();
 const query = new URLSearchParams(location.search);
 const demo = query.has('demo') ? await import('./demo.js') : null;
 const store = await Store.open(demo ? 'mahalati-demo' : 'mahalati');
